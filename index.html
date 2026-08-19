@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Market Herald — A Trading Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink-black:#0a0d12; --ink-navy:#121822; --ink-panel:#171f2c; --ink-border:#2a3444;
+  --paper:#ece3cd; --paper-dark:#d8cca8; --paper-line:#c9baa0; --charcoal:#211d16;
+  --gain:#3e8e5c; --gain-bright:#5fbf82; --loss:#b4432e; --loss-bright:#e0654a;
+  --gold:#c9a44c; --gold-bright:#e4c273; --muted:#8a93a6; --text-light:#eef1f6;
+  --swan-red:#7a1f16; --insider-blue:#2f4d7a;
+  --serif-display:'Playfair Display',serif; --serif-body:'Source Serif 4',serif; --mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{background:var(--ink-black);color:var(--text-light);font-family:var(--serif-body);min-height:100vh;}
+#app{max-width:1280px;margin:0 auto;padding-bottom:60px;}
+#app.shake{animation:shakeAnim 0.45s;}
+@keyframes shakeAnim{10%,90%{transform:translateX(-2px);}20%,80%{transform:translateX(4px);}30%,50%,70%{transform:translateX(-9px);}40%,60%{transform:translateX(9px);}}
+
+.confetti-piece{position:fixed;top:-20px;width:8px;height:14px;opacity:0.9;z-index:300;animation-name:confettiFall;animation-timing-function:ease-in;pointer-events:none;}
+@keyframes confettiFall{to{transform:translateY(110vh) rotate(720deg);opacity:0.2;}}
+.ticker-wrap.flash-gain{animation:flashGain 1s ease;}
+.ticker-wrap.flash-loss{animation:flashLoss 1s ease;}
+@keyframes flashGain{0%{background:var(--gain);}100%{background:var(--ink-navy);}}
+@keyframes flashLoss{0%{background:var(--loss);}100%{background:var(--ink-navy);}}
+
+.achv-toast{position:fixed;top:70px;right:20px;background:var(--ink-navy);border:1px solid var(--gold);border-radius:8px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:400;box-shadow:0 10px 30px rgba(0,0,0,0.5);animation:achvIn 0.4s ease;max-width:280px;}
+.achv-toast.achv-out{animation:achvOut 0.5s ease forwards;}
+@keyframes achvIn{from{transform:translateX(120%);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes achvOut{to{transform:translateX(120%);opacity:0;}}
+.achv-icon{font-size:26px;}
+.achv-title{font-family:var(--mono);font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--gold);}
+.achv-name{font-family:var(--serif-display);font-size:15px;color:var(--text-light);}
+
+.ticker-wrap{background:var(--ink-navy);border-bottom:1px solid var(--gold);overflow:hidden;white-space:nowrap;position:sticky;top:0;z-index:50;transition:background 0.3s;}
+.ticker-track{display:inline-block;padding:8px 0;animation:scrollTicker 70s linear infinite;}
+.ticker-wrap:hover .ticker-track{animation-play-state:paused;}
+@keyframes scrollTicker{0%{transform:translateX(0);}100%{transform:translateX(-50%);}}
+.tick-item{display:inline-flex;align-items:baseline;gap:6px;font-family:var(--mono);font-size:13px;padding:0 18px;border-right:1px solid var(--ink-border);}
+.tick-item .sym{color:var(--gold-bright);font-weight:600;}
+.tick-up{color:var(--gain-bright);}
+.tick-down{color:var(--loss-bright);}
+
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:16px 22px;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--ink-border);}
+.brand{font-family:var(--serif-display);font-weight:900;font-size:22px;letter-spacing:0.5px;color:var(--gold-bright);}
+.brand span{color:var(--muted);font-family:var(--mono);font-size:11px;display:block;font-weight:400;letter-spacing:2px;margin-top:2px;}
+.diff-pill{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;border:1px solid var(--gold);color:var(--gold-bright);padding:2px 8px;border-radius:10px;margin-right:6px;display:inline-block;}
+.btn-mute{padding:5px 9px;font-size:13px;}
+.stat-strip{display:flex;gap:22px;flex-wrap:wrap;align-items:center;}
+.stat{text-align:right;}
+.stat .label{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;}
+.stat .value{font-family:var(--mono);font-size:18px;font-weight:600;}
+.pos{color:var(--gain-bright);}
+.neg{color:var(--loss-bright);}
+
+.dash{padding:20px 22px;display:none;}
+.dash.active{display:block;}
+.dash-grid{display:grid;grid-template-columns:280px 1fr;gap:18px;}
+@media(max-width:820px){.dash-grid{grid-template-columns:1fr;}}
+
+.panel{background:var(--ink-panel);border:1px solid var(--ink-border);border-radius:6px;padding:16px;}
+.panel h3{margin:0 0 12px 0;font-family:var(--mono);font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);border-bottom:1px solid var(--ink-border);padding-bottom:8px;}
+.portfolio-row{display:flex;justify-content:space-between;margin-bottom:10px;font-family:var(--mono);font-size:13px;}
+.portfolio-row .l{color:var(--muted);}
+.sparkline-net{width:100%;height:60px;margin-top:10px;}
+.holdings-list{margin-top:14px;font-family:var(--mono);font-size:12px;}
+.holdings-list div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--ink-border);}
+.div-earned{margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--gold-bright);}
+.lb-row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;padding:5px 0;border-bottom:1px dashed var(--ink-border);}
+.lb-row.lb-you{color:var(--gold-bright);font-weight:700;}
+.lb-row .dot{margin-right:4px;}
+.trophy-btn-row{margin-top:12px;text-align:center;}
+
+.industry-section{margin-bottom:22px;}
+.industry-header{font-family:var(--mono);font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);border-bottom:1px solid var(--ink-border);padding-bottom:6px;margin-bottom:10px;display:flex;align-items:center;gap:10px;}
+.industry-header::after{content:'';flex:1;height:1px;background:var(--ink-border);}
+.stocks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;}
+.stock-card{background:var(--ink-panel);border:1px solid var(--ink-border);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:8px;}
+.stock-head{display:flex;justify-content:space-between;align-items:flex-start;}
+.stock-name{font-weight:600;font-size:14px;}
+.stock-ticker{font-family:var(--mono);color:var(--gold);font-weight:700;font-size:13px;}
+.stock-price-row{display:flex;justify-content:space-between;align-items:center;}
+.stock-price{font-family:var(--mono);font-size:20px;font-weight:700;}
+.stock-change{font-family:var(--mono);font-size:13px;font-weight:600;}
+.stock-spark{width:100%;height:38px;}
+.owned-tag{font-family:var(--mono);font-size:11px;color:var(--muted);}
+.div-tag{font-family:var(--mono);font-size:10px;color:var(--gold-bright);}
+.signal-badge{font-family:var(--mono);font-size:10px;letter-spacing:0.5px;padding:3px 7px;border-radius:3px;display:inline-block;width:fit-content;}
+.signal-strong-up{background:var(--gain);color:#03130a;}
+.signal-up{background:rgba(95,191,130,0.2);color:var(--gain-bright);border:1px solid var(--gain);}
+.signal-neutral{background:rgba(138,147,166,0.15);color:var(--muted);border:1px solid var(--ink-border);}
+.signal-down{background:rgba(224,101,74,0.2);color:var(--loss-bright);border:1px solid var(--loss);}
+.signal-strong-down{background:var(--loss);color:#1c0704;}
+.trade-row{display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap;}
+.trade-row input{width:56px;background:var(--ink-black);border:1px solid var(--ink-border);color:var(--text-light);padding:6px;border-radius:4px;font-family:var(--mono);font-size:12px;}
+.btn{font-family:var(--mono);font-size:11px;letter-spacing:0.5px;text-transform:uppercase;border:1px solid var(--ink-border);background:var(--ink-black);color:var(--text-light);padding:6px 10px;border-radius:4px;cursor:pointer;transition:all .15s;}
+.btn:hover{border-color:var(--gold);color:var(--gold-bright);}
+.btn-buy{border-color:var(--gain);color:var(--gain-bright);}
+.btn-buy:hover{background:var(--gain);color:#03130a;}
+.btn-sell{border-color:var(--loss);color:var(--loss-bright);}
+.btn-sell:hover{background:var(--loss);color:#1c0704;}
+.btn-gold{border-color:var(--gold);color:var(--gold-bright);font-size:13px;padding:10px 20px;}
+.btn-gold:hover{background:var(--gold);color:#241a05;}
+.btn-mini{padding:4px 7px;font-size:10px;}
+.btn-outline{background:transparent;}
+.btn:disabled{opacity:0.35;cursor:not-allowed;}
+
+.end-round-bar{display:flex;justify-content:center;gap:14px;margin:26px 0;flex-wrap:wrap;}
+
+.overlay{position:fixed;inset:0;background:rgba(5,7,10,0.88);display:none;align-items:flex-start;justify-content:center;padding:30px 16px;overflow-y:auto;z-index:100;}
+.overlay.active{display:flex;}
+.newspaper{background:var(--paper);color:var(--charcoal);max-width:820px;width:100%;padding:34px 38px 42px;border:1px solid var(--paper-line);box-shadow:0 20px 60px rgba(0,0,0,0.6);}
+.masthead{text-align:center;border-bottom:4px double var(--charcoal);padding-bottom:12px;margin-bottom:14px;}
+.masthead h1{font-family:var(--serif-display);font-size:44px;margin:0;letter-spacing:1px;font-weight:900;}
+.masthead .sub{font-family:var(--mono);font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-top:4px;color:#4a4335;}
+.dateline{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;border-bottom:1px solid var(--charcoal);padding-bottom:6px;margin-bottom:18px;letter-spacing:0.5px;}
+.headline-block{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--paper-line);}
+.headline-block:last-of-type{border-bottom:none;}
+.headline-block h2{font-family:var(--serif-display);font-size:22px;margin:0 0 4px 0;line-height:1.2;}
+.headline-block .byline{font-family:var(--mono);font-size:10px;color:#5c5440;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.headline-block p{margin:0;line-height:1.55;font-size:15px;}
+.swan-block{background:var(--swan-red);color:#f6e6e0;padding:18px 20px;margin-bottom:20px;border:2px solid #2b0906;}
+.swan-block h2{font-family:var(--serif-display);font-size:26px;margin:0 0 4px 0;color:#ffe9c9;}
+.swan-block .byline{color:#e8b9ac;}
+.swan-block p{color:#f6e6e0;}
+.swan-tag{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:2px;background:#ffe9c9;color:#2b0906;padding:2px 8px;border-radius:3px;margin-bottom:8px;}
+.rumor-box{border:1px dashed #8a7c56;background:#e2d6b3;padding:10px 12px;margin-top:8px;font-size:12px;font-family:var(--mono);color:#4a4130;}
+.rumor-box .confidence{color:#6e5a1f;font-weight:600;}
+.rumor-box .reveal{margin-top:8px;padding-top:8px;border-top:1px solid #8a7c56;}
+.reveal.true{color:#2c5e3f;}
+.reveal.false{color:#8a2f1f;}
+.investigate-row{margin-top:8px;}
+.investigate-row .btn{background:#d8cca8;color:#3a3324;border-color:#8a7c56;}
+.investigate-row .btn:hover{background:#8a7c56;color:#fbf6e9;}
+.insider-box{border:1px solid var(--insider-blue);background:#dce6f5;color:#1f3866;padding:8px 12px;margin-top:8px;font-size:12px;font-family:var(--mono);border-radius:4px;}
+.trend-hint{border:1px solid #8a7c56;background:#f0e9d3;color:#4a4130;padding:6px 10px;margin-top:6px;font-family:var(--mono);font-size:11px;border-radius:4px;}
+.flavor-box{margin-top:10px;padding-top:14px;border-top:1px dashed var(--paper-line);}
+.flavor-label{font-family:var(--mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#6e5a1f;margin-bottom:4px;}
+.flavor-box p{font-style:italic;font-size:13px;color:#4a4130;margin:0;}
+.newspaper-actions{text-align:center;margin-top:24px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;}
+
+.broker-modal{background:var(--ink-panel);border:1px solid var(--loss);border-radius:8px;max-width:520px;width:100%;padding:26px 28px;}
+.broker-header{font-family:var(--mono);font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--loss-bright);margin-bottom:14px;border-bottom:1px solid var(--ink-border);padding-bottom:10px;}
+.broker-msg{font-size:15px;line-height:1.6;margin-bottom:16px;}
+.broker-actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+.results-card{background:var(--ink-navy);border:1px solid var(--gold);border-radius:8px;max-width:700px;width:100%;padding:26px 30px;}
+.results-card h2{font-family:var(--serif-display);color:var(--gold-bright);margin-top:0;}
+.results-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px;margin-top:12px;}
+.results-table th{text-align:left;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;padding:6px 4px;border-bottom:1px solid var(--ink-border);}
+.results-table td{padding:7px 4px;border-bottom:1px solid var(--ink-border);}
+.event-recap{margin-top:18px;font-size:13px;line-height:1.6;}
+.event-recap .tag{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:3px;margin-right:6px;}
+.tag-true{background:var(--gain);color:#03130a;}
+.tag-false{background:var(--loss);color:#1c0704;}
+.tag-swan{background:var(--swan-red);color:#ffe9c9;}
+.tag-split{background:var(--insider-blue);color:#dce6f5;}
+.tag-div{background:var(--gold);color:#241a05;}
+.extra-recap{margin-top:14px;padding-top:12px;border-top:1px dashed var(--ink-border);}
+
+.intro-card,.gameover-card{background:var(--ink-navy);border:1px solid var(--gold);border-radius:8px;max-width:680px;width:100%;padding:34px;text-align:center;}
+.intro-card h1,.gameover-card h1{font-family:var(--serif-display);color:var(--gold-bright);font-size:32px;margin-bottom:6px;}
+.intro-card p,.gameover-card p{line-height:1.6;color:var(--text-light);text-align:left;}
+.intro-list{text-align:left;font-size:14px;line-height:1.7;color:var(--text-light);}
+.gameover-title{font-family:var(--serif-display);font-size:26px;color:var(--gold-bright);margin:14px 0;}
+.gameover-stats{display:flex;justify-content:center;gap:24px;margin:18px 0;flex-wrap:wrap;}
+.gameover-stats .stat .value{font-size:20px;}
+.go-rank{font-family:var(--mono);font-size:13px;color:var(--gold-bright);margin:6px 0 0;text-align:center;}
+
+.section-label{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);text-align:left;margin-top:22px;margin-bottom:2px;}
+.diff-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:10px;}
+.length-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-top:10px;}
+@media(max-width:600px){.diff-grid,.length-grid{grid-template-columns:1fr 1fr;}}
+.diff-card,.length-card{background:var(--ink-black);border:1px solid var(--ink-border);border-radius:6px;padding:14px;cursor:pointer;transition:all .15s;text-align:left;}
+.diff-card:hover,.length-card:hover{border-color:var(--gold);transform:translateY(-2px);}
+.diff-card.selected,.length-card.selected{border-color:var(--gold-bright);box-shadow:0 0 0 2px var(--gold-bright) inset;}
+.diff-card h4,.length-card h4{font-family:var(--serif-display);font-size:17px;margin:0 0 5px 0;color:var(--gold-bright);}
+.diff-card p,.length-card p{font-size:11px;color:var(--muted);margin:0 0 8px 0;line-height:1.5;}
+.diff-card ul{font-family:var(--mono);font-size:10px;color:var(--text-light);padding-left:16px;margin:0;line-height:1.7;}
+.length-card .months{font-family:var(--mono);font-size:18px;color:var(--gold-bright);font-weight:700;}
+
+.charts-overlay{z-index:150;}
+.charts-modal{background:var(--ink-navy);border:1px solid var(--gold);border-radius:8px;max-width:760px;width:100%;padding:26px 30px;}
+.charts-modal h2{font-family:var(--serif-display);color:var(--gold-bright);margin-top:0;margin-bottom:4px;}
+.charts-modal .chart-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:0.5px;}
+.chart-box{width:100%;height:220px;margin:10px 0 4px;}
+.chart-grid-line{stroke:var(--ink-border);stroke-width:1;}
+.chart-legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;color:var(--text-light);}
+.legend-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.charts-close{text-align:center;margin-top:8px;}
+
+.trophy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px;}
+.trophy-item{border:1px solid var(--ink-border);border-radius:6px;padding:10px;text-align:center;}
+.trophy-got{border-color:var(--gold);background:rgba(201,164,76,0.08);}
+.trophy-locked{opacity:0.4;}
+.trophy-icon{font-size:26px;margin-bottom:4px;}
+.trophy-name{font-family:var(--mono);font-size:11px;font-weight:700;margin-bottom:2px;}
+.trophy-desc{font-family:var(--mono);font-size:9px;color:var(--muted);line-height:1.4;}
+
+.rival-card{border:1px solid var(--ink-border);border-radius:6px;padding:12px;margin-bottom:10px;}
+.rival-card-head{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px;margin-bottom:6px;}
+.rival-nw{color:var(--gold-bright);}
+.rival-holdings{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:8px;}
+.rival-actions{display:flex;gap:8px;flex-wrap:wrap;}
+
+.awards-modal{background:linear-gradient(180deg,#1a2233,#121822);border:2px solid var(--gold);border-radius:10px;max-width:640px;width:100%;padding:32px;text-align:center;}
+.awards-modal h1{font-family:var(--serif-display);color:var(--gold-bright);font-size:30px;margin:0 0 2px;}
+.awards-modal .awards-sub{font-family:var(--mono);font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:18px;}
+.award-title-line{font-family:var(--serif-display);font-size:22px;color:var(--gold-bright);margin:14px 0;}
+.award-row{display:flex;justify-content:space-between;text-align:left;font-family:var(--mono);font-size:13px;padding:8px 0;border-bottom:1px dashed var(--ink-border);}
+.award-label{color:var(--muted);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="ticker-wrap" id="tickerWrap"><div class="ticker-track" id="tickerTrack"></div></div>
+
+  <div class="topbar">
+    <div class="brand">The Market Herald<span>YOUR YEARS AS AN INVESTOR</span>
+      <span style="margin-top:6px;display:block;"><span class="diff-pill" id="diffPill" style="display:none;"></span><span class="diff-pill" id="lengthPill" style="display:none;"></span></span>
+    </div>
+    <div class="stat-strip">
+      <button class="btn btn-mute" id="btnMute">🔊</button>
+      <div class="stat"><div class="label">Month</div><div class="value" id="statMonth">0 / 0</div></div>
+      <div class="stat"><div class="label">Cash</div><div class="value" id="statCash">$0</div></div>
+      <div class="stat"><div class="label">Net Worth</div><div class="value" id="statNetWorth">$0</div></div>
+      <div class="stat"><div class="label">Return</div><div class="value" id="statReturn">0%</div></div>
+    </div>
+  </div>
+
+  <div class="dash" id="dash">
+    <div class="dash-grid">
+      <div>
+        <div class="panel">
+          <h3>Portfolio</h3>
+          <div class="portfolio-row"><span class="l">Cash on hand</span><span id="pCash">$0</span></div>
+          <div class="portfolio-row"><span class="l">Holdings value</span><span id="pHold">$0</span></div>
+          <div class="portfolio-row"><span class="l">Total net worth</span><span id="pTotal">$0</span></div>
+          <svg class="sparkline-net" id="netSpark" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+          <div class="holdings-list" id="holdingsList"></div>
+          <div class="div-earned" id="divEarned"></div>
+        </div>
+        <div class="panel" style="margin-top:14px;">
+          <h3>Leaderboard</h3>
+          <div id="leaderboardList"></div>
+          <div class="trophy-btn-row"><button class="btn btn-mini" id="btnTrophy">🏆 <span id="trophyBtnCount">0/0</span></button></div>
+        </div>
+      </div>
+      <div>
+        <div id="stocksByIndustry"></div>
+        <div class="end-round-bar">
+          <button class="btn btn-gold btn-outline" id="btnReopenPaper">📰 Reopen Today's Paper</button>
+          <button class="btn btn-gold btn-outline" id="btnCharts">📊 View Charts</button>
+          <button class="btn btn-gold btn-outline" id="btnRivalDesk">🤝 Rival Desk</button>
+          <button class="btn btn-gold" id="btnEndRound">End Trading Day — Advance to Next Month →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="brokerOverlay">
+    <div class="broker-modal">
+      <div class="broker-header">☎️ Incoming Call — Unknown Number</div>
+      <div id="brokerContent"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="newspaperOverlay">
+    <div class="newspaper">
+      <div class="masthead"><h1>The Market Herald</h1><div class="sub">Morning Edition · Financial &amp; Trade News</div></div>
+      <div class="dateline"><span id="npDate">—</span><span id="npPrice">Single Copy — 25¢</span></div>
+      <div id="npHeadlines"></div>
+      <div class="newspaper-actions"><button class="btn btn-gold" id="btnToTrading">Head to the Trading Floor →</button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="resultsOverlay">
+    <div class="results-card">
+      <h2>Closing Bell — Month <span id="resMonth"></span> Recap</h2>
+      <table class="results-table"><thead><tr><th>Ticker</th><th>Open</th><th>Close</th><th>Change</th></tr></thead><tbody id="resTable"></tbody></table>
+      <div class="event-recap" id="resEvents"></div>
+      <div class="event-recap extra-recap" id="resExtra" style="display:none;"></div>
+      <div class="newspaper-actions"><button class="btn btn-gold" id="btnContinue">Continue →</button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="awardsOverlay">
+    <div class="awards-modal">
+      <h1>🏆 The Annual Market Herald Investor Awards</h1>
+      <div class="awards-sub" id="awardsYear">Year 1 in Review</div>
+      <div class="award-title-line" id="awardsTitle"></div>
+      <div id="awardsBody"></div>
+      <div class="newspaper-actions"><button class="btn btn-gold" id="btnAwardsContinue">Continue to Next Year →</button></div>
+    </div>
+  </div>
+
+  <div class="overlay active" id="introOverlay">
+    <div class="intro-card">
+      <h1>Welcome, Investor.</h1>
+      <p>Companies across fifteen industries are open for trading — and you're not the only one playing. Three rival investors are trading the same market, a shady broker calls sometimes with off-the-books offers, and the paper always has something odd buried at the back.</p>
+      <div class="intro-list">
+        <strong>How it works:</strong>
+        <ul>
+          <li>Each month opens with a newspaper — market-wide, sector, and single-company news. Some headlines are unconfirmed rumors.</li>
+          <li>Hire an analyst to investigate a rumor, for a fee — or hold a stock long enough and a loyal contact may hand you a free, always-accurate insider tip.</li>
+          <li>Watch the leaderboard, and visit the Rival Desk to scout a rival's holdings, copy their top position, or sabotage their next move.</li>
+          <li>Rare "black swan" headlines can swing the whole market overnight. Some companies pay quarterly dividends, and fast-growing stocks may split.</li>
+          <li>Every 12 months, the paper runs its Annual Investor Awards. Unlock achievements along the way in your Trophy Case.</li>
+        </ul>
+      </div>
+      <div class="section-label">Step 1 — Choose Your Difficulty</div>
+      <div class="diff-grid" id="diffGrid">
+        <div class="diff-card" data-diff="rookie"><h4>Rookie</h4><p>Learn the ropes with a cushion and clear signals.</p><ul><li>Start: $12,000</li><li>Lower volatility</li><li>Analyst Outlook shown on every stock</li><li>2 cheap, reliable analyst reports/mo</li></ul></div>
+        <div class="diff-card" data-diff="standard"><h4>Standard</h4><p>The full experience — balanced risk, real decisions.</p><ul><li>Start: $10,000</li><li>Normal volatility</li><li>No free signals</li><li>1 analyst report/mo, mostly reliable</li></ul></div>
+        <div class="diff-card" data-diff="shark"><h4>Shark</h4><p>For investors who want the floor to bite back.</p><ul><li>Start: $8,000</li><li>Higher volatility</li><li>Headline sourcing hidden</li><li>Analyst reports pricey &amp; sometimes wrong</li></ul></div>
+      </div>
+      <div class="section-label">Step 2 — Choose Your Campaign Length</div>
+      <div class="length-grid" id="lengthGrid">
+        <div class="length-card" data-len="short"><div class="months">8</div><h4>Short Run</h4><p>A quick sprint.</p></div>
+        <div class="length-card" data-len="standard"><div class="months">15</div><h4>Standard Year</h4><p>The classic campaign.</p></div>
+        <div class="length-card" data-len="long"><div class="months">30</div><h4>Two-Year Run</h4><p>Ride out full cycles.</p></div>
+        <div class="length-card" data-len="marathon"><div class="months">60</div><h4>Five-Year Marathon</h4><p>A real test of patience.</p></div>
+      </div>
+      <div class="newspaper-actions"><button class="btn btn-gold" id="btnStart" disabled>Choose difficulty &amp; length above →</button></div>
+    </div>
+  </div>
+
+  <div class="overlay charts-overlay" id="chartsOverlay">
+    <div class="charts-modal">
+      <h2>Market &amp; Portfolio Charts</h2>
+      <div class="chart-sub">ALL STOCK PRICES — INDEXED TO 100 AT MONTH 0</div>
+      <svg class="chart-box" id="priceChartSvg" viewBox="0 0 640 220" preserveAspectRatio="none"></svg>
+      <div class="chart-legend" id="priceChartLegend"></div>
+      <div class="chart-sub">YOUR MONEY, SPLIT BY POSITION — CASH + EACH HOLDING OVER TIME</div>
+      <svg class="chart-box" id="portfolioChartSvg" viewBox="0 0 640 220" preserveAspectRatio="none"></svg>
+      <div class="chart-legend" id="portfolioChartLegend"></div>
+      <div class="charts-close"><button class="btn btn-gold" id="btnCloseCharts">Close</button></div>
+    </div>
+  </div>
+
+  <div class="overlay charts-overlay" id="trophyOverlay">
+    <div class="charts-modal">
+      <h2>🏆 Trophy Case</h2>
+      <div class="chart-sub" id="trophyCount">0 / 0 unlocked</div>
+      <div class="trophy-grid" id="trophyList"></div>
+      <div class="charts-close"><button class="btn btn-gold" id="btnCloseTrophy">Close</button></div>
+    </div>
+  </div>
+
+  <div class="overlay charts-overlay" id="rivalDeskOverlay">
+    <div class="charts-modal" style="max-width:640px;">
+      <h2>🤝 Rival Trading Desk</h2>
+      <div class="chart-sub">SPEND CASH TO SCOUT, COPY, OR SABOTAGE YOUR RIVALS</div>
+      <div id="rivalDeskList" style="margin-top:14px;"></div>
+      <div class="charts-close"><button class="btn btn-gold" id="btnCloseRivalDesk">Close</button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="gameoverOverlay">
+    <div class="gameover-card">
+      <h1>Final Bell</h1>
+      <p style="text-align:center" id="goSub">Your trading run is behind you.</p>
+      <div class="gameover-title" id="goTitle"></div>
+      <div class="go-rank" id="goRank"></div>
+      <div class="gameover-stats">
+        <div class="stat"><div class="label">Final Net Worth</div><div class="value" id="goNetWorth">$0</div></div>
+        <div class="stat"><div class="label">Total Return</div><div class="value" id="goReturn">0%</div></div>
+        <div class="stat"><div class="label">Dividends Earned</div><div class="value" id="goDividends">$0</div></div>
+      </div>
+      <svg class="sparkline-net" id="goSpark" viewBox="0 0 200 80" preserveAspectRatio="none" style="height:80px"></svg>
+      <div class="newspaper-actions">
+        <button class="btn btn-gold btn-outline" id="btnChartsGO">📊 Charts</button>
+        <button class="btn btn-gold btn-outline" id="btnTrophyGO">🏆 Trophy Case</button>
+        <button class="btn btn-gold" id="btnRestart">Start a New Portfolio →</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ================= DIFFICULTY & CAMPAIGN ================= */
+const DIFFICULTY = {
+  rookie:   {label:'Rookie',   startCash:12000, volMult:0.8, showScopeTag:true,  showConfidenceHint:true,  showTrendHint:true,  analystCost:100, analystAllowed:2, analystAccuracy:1.0, blackSwanChance:0.05},
+  standard: {label:'Standard', startCash:10000, volMult:1.0, showScopeTag:true,  showConfidenceHint:false, showTrendHint:false, analystCost:150, analystAllowed:1, analystAccuracy:0.9, blackSwanChance:0.08},
+  shark:    {label:'Shark',    startCash:8000,  volMult:1.3, showScopeTag:false, showConfidenceHint:false, showTrendHint:false, analystCost:220, analystAllowed:1, analystAccuracy:0.7, blackSwanChance:0.12},
+};
+const CAMPAIGN_LENGTHS = {
+  short:{months:8, label:'Short Run'}, standard:{months:15, label:'Standard Year'},
+  long:{months:30, label:'Two-Year Run'}, marathon:{months:60, label:'Five-Year Marathon'},
+};
+const INSIDER_STREAK_NEEDED = 3;
+const SCOUT_COST = 120;
+const SABOTAGE_COST = 250;
+const RIVAL_DEFS = [
+  {key:'chad', name:'"Crypto" Chad', color:'#e0654a'},
+  {key:'eleanor', name:'Eleanor Vance', color:'#5fbf82'},
+  {key:'mike', name:'Momentum Mike', color:'#c9a44c'},
+];
+
+/* ================= DATA ================= */
+const STOCKS = [
+  {t:'NXC', name:'NexaCore Systems', ind:'Tech', price:120, vol:4.5},
+  {t:'BWR', name:'Bitwise Robotics', ind:'Tech', price:65, vol:5},
+  {t:'SLR', name:'Solaris Grid Energy', ind:'Energy', price:40, vol:5},
+  {t:'PTA', name:'Petro Atlas', ind:'Energy', price:88, vol:4.5, div:1.8},
+  {t:'VTG', name:'VitaGen Therapeutics', ind:'Healthcare', price:55, vol:7},
+  {t:'MDC', name:'MedCore Health', ind:'Healthcare', price:72, vol:4},
+  {t:'IRC', name:'Ironclad Capital', ind:'Finance', price:95, vol:3, div:1.5},
+  {t:'MRD', name:'Meridian Bank', ind:'Finance', price:60, vol:3, div:1.6},
+  {t:'UCR', name:'Urban Cart Retail', ind:'Retail', price:28, vol:4.5},
+  {t:'FHO', name:'Foothill Outfitters', ind:'Retail', price:45, vol:4},
+  {t:'CFB', name:'Comfort Brands Co', ind:'Consumer Goods', price:33, vol:2.5, div:1.0},
+  {t:'GHF', name:'Golden Harvest Foods', ind:'Consumer Goods', price:50, vol:2.5, div:1.0},
+  {t:'SKP', name:'Skyline Properties', ind:'Real Estate', price:110, vol:3.5, div:2.0},
+  {t:'CLT', name:'CipherLedger Token', ind:'Crypto', price:15, vol:13},
+  {t:'SKY', name:'Skyway Airlines', ind:'Airlines', price:52, vol:6},
+  {t:'CAF', name:'Continental Air Freight', ind:'Airlines', price:38, vol:5.5},
+  {t:'LUM', name:'Lumen Studios', ind:'Media', price:47, vol:5},
+  {t:'ECH', name:'Echo Streaming', ind:'Media', price:30, vol:6.5},
+  {t:'PGC', name:'Prairie Grain Co', ind:'Agriculture', price:42, vol:3, div:1.0},
+  {t:'VRD', name:'Verdant Farms', ind:'Agriculture', price:36, vol:3.5},
+  {t:'CPW', name:'Cascade Power & Water', ind:'Utilities', price:58, vol:2.5, div:1.5},
+  {t:'NLU', name:'Northline Utilities', ind:'Utilities', price:44, vol:2.2, div:1.8},
+  {t:'VNT', name:'Vantage Motors', ind:'Automotive', price:68, vol:5},
+  {t:'IHA', name:'Ironhide Auto Parts', ind:'Automotive', price:35, vol:4, div:1.0},
+  {t:'SPC', name:'Signal Peak Communications', ind:'Telecom', price:52, vol:3, div:2.0},
+  {t:'NMB', name:'Nimbus Wireless', ind:'Telecom', price:40, vol:4.5},
+  {t:'AGX', name:'Aegis Defense Systems', ind:'Defense', price:130, vol:4, div:1.2},
+  {t:'FLC', name:'Falcon Aerospace', ind:'Defense', price:95, vol:4.5},
+];
+
+const EVENTS = [
+  {h:"Central Bank Raises Interest Rates Half a Point", b:"Policymakers cited persistent inflation, warning that borrowing costs will stay elevated 'for as long as it takes.' Analysts expect broad pressure across nearly every sector.", scope:'market', lo:-5, hi:-1, by:"Economics Desk"},
+  {h:"Central Bank Cuts Rates, Signals Easier Money Ahead", b:"In a surprise move, the bank trimmed rates and hinted at further cuts, sending traders scrambling to reprice risk across the board.", scope:'market', lo:1.5, hi:5, by:"Economics Desk"},
+  {h:"Inflation Report Comes In Hotter Than Expected", b:"Consumer prices rose faster than forecasters predicted, reviving fears that the cost of everything from steel to salaries is about to climb.", scope:'market', lo:-4, hi:-0.5, by:"Economics Desk"},
+  {h:"Jobs Report Beats Expectations Across the Board", b:"Employers added far more positions than economists forecast, fueling optimism that consumers will keep spending through the year.", scope:'market', lo:1, hi:4, by:"Labor Desk"},
+  {h:"Recession Fears Grip Wall Street", b:"A gloomy manufacturing survey has traders bracing for a slowdown, with several major funds trimming their equity exposure overnight.", scope:'market', lo:-6, hi:-1.5, by:"Markets Desk"},
+  {h:"Landmark Trade Deal Signed With Overseas Partners", b:"The new accord slashes tariffs on manufactured goods and raw materials, a boon for exporters and importers alike.", scope:'market', lo:1, hi:3.5, by:"Trade Desk"},
+  {h:"Government Shutdown Enters Second Week", b:"Federal agencies remain shuttered as budget talks stall, rattling investors already nervous about growth.", scope:'market', lo:-3.5, hi:-0.5, by:"Capital Bureau"},
+  {h:"Consumer Confidence Hits Multi-Year High", b:"Shoppers say they feel more optimistic about their finances than at any point in recent memory, according to the latest survey.", scope:'market', lo:1, hi:3, by:"Markets Desk"},
+  {h:"Global Shipping Snarl Disrupts Supply Chains", b:"A bottleneck at major ports is delaying everything from electronics to groceries, with no quick fix in sight.", scope:'market', lo:-3, hi:-0.5, by:"Trade Desk"},
+  {h:"Quiet Trading Session as Markets Await Clarity", b:"With no major data releases, traders largely stood pat, waiting for clearer signals before making their next move.", scope:'market', lo:-0.5, hi:0.5, by:"Markets Desk"},
+  {h:"Corporate Tax Reform Clears Legislature", b:"A sweeping tax package passed late last night, reshaping how companies account for profits and investment.", scope:'market', lo:-1.5, hi:2.5, by:"Capital Bureau"},
+  {h:"Stock Buyback Boom Sweeps Corporate America", b:"A wave of companies announced fresh buyback programs, a move analysts say signals confidence — or at least a lack of better ideas.", scope:'market', lo:1, hi:3.5, by:"Markets Desk"},
+  {h:"Currency Volatility Rattles Multinational Firms", b:"Sharp swings in exchange rates are squeezing companies with heavy overseas exposure, according to a new industry survey.", scope:'market', lo:-3.5, hi:-1, by:"Trade Desk"},
+  {h:"Infrastructure Bill Signed Into Law", b:"A sweeping infrastructure package cleared its final hurdle, promising years of new spending across multiple industries.", scope:'market', lo:1.5, hi:4, by:"Capital Bureau"},
+  {h:"Debt Ceiling Standoff Rattles Investors", b:"A last-minute standoff over the debt ceiling has traders bracing for volatility until lawmakers reach a deal.", scope:'market', lo:-4.5, hi:-1, by:"Capital Bureau"},
+
+  {h:"NexaCore Unveils Breakthrough AI Chip", b:"NexaCore Systems says its new processor cuts training time for large models by half, and early orders are reportedly pouring in.", scope:'NXC', lo:8, hi:18, by:"Tech Desk"},
+  {h:"Bitwise Robotics Hit by Data Breach", b:"Hackers accessed customer records at Bitwise Robotics, and the company says it is still assessing the scope of the intrusion.", scope:'BWR', lo:-16, hi:-6, by:"Tech Desk"},
+  {h:"Global Chip Shortage Deepens", b:"A key supplier halted shipments, squeezing hardware makers across the industry and pushing component prices higher.", scope:'Tech', lo:-6, hi:-1.5, by:"Tech Desk"},
+  {h:"NexaCore's New Device Sells Out in Hours", b:"Long lines formed outside flagship stores as NexaCore's latest gadget flew off shelves faster than the company could restock.", scope:'NXC', lo:5, hi:12, by:"Tech Desk"},
+  {h:"Robotics Firms Rally on Automation Demand", b:"Factories are racing to automate as labor costs climb, and orders for industrial robots are reportedly surging industry-wide.", scope:'Tech', lo:2, hi:6, by:"Tech Desk"},
+  {h:"Bitwise Robotics Unveils Household Robot Prototype", b:"Bitwise Robotics showed off a prototype home-assistant robot to enthusiastic reviews, though mass production remains a year off.", scope:'BWR', lo:5, hi:12, by:"Tech Desk"},
+  {h:"Antitrust Probe Targets NexaCore Systems", b:"Regulators opened a formal antitrust investigation into NexaCore Systems' dominance in AI hardware, a process that could drag on for years.", scope:'NXC', lo:-13, hi:-5, by:"Tech Desk"},
+
+  {h:"Oil Prices Spike on Supply Concerns", b:"Crude jumped after producers signaled tighter output, a windfall for drillers but a headache for anyone paying at the pump.", scope:'PTA', lo:6, hi:14, by:"Energy Desk"},
+  {h:"Government Unveils Renewable Energy Subsidies", b:"A new package of tax credits aims to accelerate the build-out of solar and wind capacity nationwide.", scope:'SLR', lo:7, hi:16, by:"Energy Desk"},
+  {h:"Pipeline Accident Halts Petro Atlas Operations", b:"A leak forced Petro Atlas to shut a major pipeline for repairs, with output expected to be curtailed for weeks.", scope:'PTA', lo:-14, hi:-5, by:"Energy Desk"},
+  {h:"OPEC-Style Bloc Announces Output Cut", b:"Major oil exporters agreed to trim production, tightening global supply and lifting prices across the energy sector.", scope:'Energy', lo:3, hi:9, by:"Energy Desk"},
+  {h:"Solar Panel Costs Fall to Record Low", b:"A breakthrough in manufacturing has driven the price of solar panels down sharply, brightening the outlook for renewable developers.", scope:'SLR', lo:4, hi:10, by:"Energy Desk"},
+  {h:"Solaris Grid Energy Lands Utility-Scale Contract", b:"Solaris Grid Energy signed a major contract to supply a regional utility, locking in years of predictable revenue.", scope:'SLR', lo:5, hi:11, by:"Energy Desk"},
+  {h:"Petro Atlas Faces Environmental Fine", b:"Regulators fined Petro Atlas over emissions violations at one of its largest facilities.", scope:'PTA', lo:-9, hi:-3, by:"Energy Desk"},
+
+  {h:"VitaGen Announces Successful Drug Trial", b:"VitaGen Therapeutics says its experimental treatment cleared its final trial with strong results, clearing the path for regulatory review.", scope:'VTG', lo:12, hi:26, by:"Health Desk"},
+  {h:"Regulators Reject VitaGen's New Drug Application", b:"The agency cited insufficient data, sending VitaGen back to the drawing board and delaying any potential launch by years.", scope:'VTG', lo:-22, hi:-10, by:"Health Desk"},
+  {h:"Seasonal Illness Outbreak Strains Health System", b:"A surge in cases has hospitals reporting record demand for treatment, with MedCore Health seeing a jump in patient volume.", scope:'MDC', lo:4, hi:11, by:"Health Desk"},
+  {h:"Health Insurance Overhaul Passes Committee", b:"Proposed reforms would reshape reimbursement rates industry-wide, with analysts split on which firms stand to gain.", scope:'Healthcare', lo:-3, hi:3, by:"Health Desk"},
+  {h:"MedCore Wins Major Hospital Contract", b:"MedCore Health will supply equipment to a nationwide hospital network under a multi-year deal announced this morning.", scope:'MDC', lo:5, hi:11, by:"Health Desk"},
+  {h:"VitaGen Therapeutics Announces Research Hospital Partnership", b:"VitaGen Therapeutics unveiled a new research partnership expected to accelerate its pipeline of experimental treatments.", scope:'VTG', lo:4, hi:10, by:"Health Desk"},
+  {h:"MedCore Health Faces Billing Fraud Investigation", b:"State regulators opened an investigation into MedCore Health's billing practices, spooking investors ahead of a possible settlement.", scope:'MDC', lo:-11, hi:-4, by:"Health Desk"},
+
+  {h:"Meridian Bank Passes Annual Stress Test", b:"Regulators gave Meridian Bank a clean bill of health, easing worries about its capital reserves.", scope:'MRD', lo:3, hi:8, by:"Finance Desk"},
+  {h:"Merger Talk Swirls Around Ironclad Capital", b:"Sources say Ironclad Capital is in early talks to acquire a smaller rival, though nothing has been confirmed.", scope:'IRC', lo:4, hi:10, by:"Finance Desk"},
+  {h:"Ratings Agency Downgrades Regional Lenders", b:"Citing rising defaults, a major ratings agency cut its outlook on the banking sector, spooking already jittery investors.", scope:'Finance', lo:-6, hi:-2, by:"Finance Desk"},
+  {h:"Ironclad Capital Reports Record Quarterly Profit", b:"Ironclad Capital posted its best quarter on record, beating analyst estimates by a wide margin.", scope:'IRC', lo:5, hi:11, by:"Finance Desk"},
+  {h:"Meridian Bank Hit With Regulatory Fine", b:"Meridian Bank agreed to pay a substantial fine to settle allegations of lax compliance controls.", scope:'MRD', lo:-8, hi:-3, by:"Finance Desk"},
+
+  {h:"Holiday Sales Crush Expectations", b:"Retailers reported blowout numbers for the season, with foot traffic and online orders both surging past forecasts.", scope:'Retail', lo:3, hi:9, by:"Retail Desk"},
+  {h:"Urban Cart Retail Struggles With Inventory Glitch", b:"A warehouse software failure left shelves bare at Urban Cart locations nationwide during a critical sales week.", scope:'UCR', lo:-13, hi:-5, by:"Retail Desk"},
+  {h:"Foothill Outfitters Expands Into New Markets", b:"The outdoor retailer announced plans to open dozens of new stores, betting big on continued demand for its gear.", scope:'FHO', lo:4, hi:10, by:"Retail Desk"},
+  {h:"Foothill Outfitters Faces Supply Chain Lawsuit", b:"A supplier is suing Foothill Outfitters over a canceled contract, threatening to disrupt its holiday inventory.", scope:'FHO', lo:-10, hi:-4, by:"Retail Desk"},
+
+  {h:"Key Commodity Prices Tumble", b:"Falling raw material costs are expected to pad margins for packaged goods makers like Comfort Brands and Golden Harvest.", scope:'Consumer Goods', lo:1.5, hi:5, by:"Markets Desk"},
+  {h:"Golden Harvest Product Goes Viral Online", b:"A snack from Golden Harvest Foods has become an overnight social media sensation, with stores reporting it's selling out fast.", scope:'GHF', lo:6, hi:14, by:"Consumer Desk"},
+  {h:"Comfort Brands Recalls Product Line", b:"Comfort Brands Co issued a voluntary recall on a popular product line after a quality control lapse.", scope:'CFB', lo:-9, hi:-3, by:"Consumer Desk"},
+
+  {h:"Housing Market Posts Best Quarter in Years", b:"Home prices and sales volumes both jumped, a strong signal for developers like Skyline Properties.", scope:'SKP', lo:5, hi:11, by:"Property Desk"},
+  {h:"Rising Rates Cool Real Estate Demand", b:"Higher borrowing costs are keeping buyers on the sidelines, with property developers bracing for a slower stretch.", scope:'SKP', lo:-9, hi:-3, by:"Property Desk"},
+  {h:"City Council Approves Major Rezoning Plan", b:"New zoning rules will open large tracts of land for development, a potential windfall for property firms with land banked nearby.", scope:'SKP', lo:4, hi:9, by:"Property Desk"},
+  {h:"Skyline Properties Announces Major Acquisition", b:"Skyline Properties agreed to acquire a portfolio of commercial buildings, expanding its footprint significantly.", scope:'SKP', lo:5, hi:11, by:"Property Desk"},
+
+  {h:"Regulators Signal Crypto Crackdown", b:"A leaked memo suggests regulators are drafting tighter rules for digital assets, though officials declined to comment.", scope:'CLT', lo:-20, hi:-8, by:"Digital Assets Desk"},
+  {h:"Rumor Mill: Major Bank 'Set to Adopt' CipherLedger", b:"Unconfirmed chatter on trading floors suggests a large institution is preparing to add CipherLedger to its balance sheet. The bank has not responded to requests for comment.", scope:'CLT', lo:15, hi:35, by:"Rumor Mill", rumor:true},
+  {h:"Rumor Mill: Whistleblower Claims Exchange Insolvent", b:"An anonymous post alleges a major exchange handling CipherLedger trades is quietly insolvent. The exchange calls the claim 'baseless.'", scope:'CLT', lo:-30, hi:-14, by:"Rumor Mill", rumor:true},
+  {h:"Rumor Mill: Tech Mogul 'Considering' NexaCore Stake", b:"Trading-floor gossip has it that a reclusive tech billionaire is quietly buying up NexaCore shares. Nobody involved will confirm it.", scope:'NXC', lo:6, hi:16, by:"Rumor Mill", rumor:true},
+  {h:"CipherLedger Network Suffers Outage", b:"A technical fault took the CipherLedger network offline for several hours, reviving old questions about its reliability.", scope:'CLT', lo:-18, hi:-6, by:"Digital Assets Desk"},
+  {h:"CipherLedger Gains Listing on Major Exchange", b:"CipherLedger Token was added to a major trading platform overnight, opening it up to a much wider pool of buyers.", scope:'CLT', lo:8, hi:20, by:"Digital Assets Desk"},
+
+  {h:"Jet Fuel Prices Plunge", b:"A sharp drop in fuel costs is set to pad margins across the airline industry heading into the busy season.", scope:'Airlines', lo:3, hi:8, by:"Transport Desk"},
+  {h:"Air Travel Demand Soars for Holiday Season", b:"Booking sites report record traffic as travelers rush to lock in seats, with carriers adding extra flights to keep up.", scope:'Airlines', lo:2, hi:7, by:"Transport Desk"},
+  {h:"New Safety Regulations Ground Fleet Inspections", b:"Regulators ordered emergency inspections across the industry, forcing carriers to cancel flights while crews comply.", scope:'Airlines', lo:-7, hi:-2, by:"Transport Desk"},
+  {h:"Skyway Airlines Announces New International Routes", b:"Skyway Airlines revealed a slate of new long-haul routes, betting on rebounding demand for overseas travel.", scope:'SKY', lo:5, hi:12, by:"Transport Desk"},
+  {h:"Pilot Strike Threatens Skyway Airlines Schedule", b:"Union pilots at Skyway Airlines have authorized a strike vote, raising the risk of mass flight cancellations.", scope:'SKY', lo:-13, hi:-5, by:"Transport Desk"},
+  {h:"Continental Air Freight Wins Massive Shipping Contract", b:"A multi-year logistics deal with a major retailer will keep Continental Air Freight's cargo planes busy for years.", scope:'CAF', lo:6, hi:13, by:"Transport Desk"},
+  {h:"Continental Air Freight Expands Fleet", b:"Continental Air Freight announced a major order of new cargo aircraft to meet growing demand.", scope:'CAF', lo:4, hi:9, by:"Transport Desk"},
+
+  {h:"Streaming Wars Heat Up as Subscriptions Surge", b:"Viewers are signing up for new services in record numbers, lifting the whole media and entertainment sector.", scope:'Media', lo:2, hi:7, by:"Culture Desk"},
+  {h:"Advertising Spending Slumps Industry-Wide", b:"Brands are pulling back on marketing budgets amid economic uncertainty, squeezing ad-reliant media companies.", scope:'Media', lo:-6, hi:-1.5, by:"Culture Desk"},
+  {h:"Lumen Studios' Blockbuster Smashes Box Office Records", b:"Lumen Studios' latest release pulled in far more than analysts expected on its opening weekend.", scope:'LUM', lo:7, hi:16, by:"Culture Desk"},
+  {h:"Lumen Studios Film Pulled After Production Scandal", b:"Lumen Studios shelved a major release following allegations on set, and investors are bracing for a costly write-down.", scope:'LUM', lo:-15, hi:-6, by:"Culture Desk"},
+  {h:"Echo Streaming Loses Major Content Deal", b:"A rival platform outbid Echo Streaming for exclusive rights to a hit franchise, threatening subscriber growth.", scope:'ECH', lo:-11, hi:-4, by:"Culture Desk"},
+  {h:"Echo Streaming's Password-Sharing Crackdown Pays Off", b:"New account rules pushed a wave of freeloaders into paid subscriptions, beating revenue forecasts.", scope:'ECH', lo:5, hi:12, by:"Culture Desk"},
+  {h:"Lumen Studios Signs Streaming Distribution Deal", b:"Lumen Studios inked a major distribution deal that will bring its film library to a leading streaming platform.", scope:'LUM', lo:4, hi:10, by:"Culture Desk"},
+
+  {h:"Drought Threatens Crop Yields Nationwide", b:"Dry conditions across major farming regions are raising fears of a poor harvest and tighter supplies.", scope:'Agriculture', lo:-8, hi:-2, by:"Agriculture Desk"},
+  {h:"Bumper Harvest Expected This Season", b:"Favorable weather has forecasters predicting one of the strongest harvests in years for grain and produce growers.", scope:'Agriculture', lo:3, hi:8, by:"Agriculture Desk"},
+  {h:"Prairie Grain Co Secures Export Deal With Overseas Buyers", b:"A new export agreement will send a significant share of Prairie Grain Co's harvest abroad at favorable prices.", scope:'PGC', lo:5, hi:11, by:"Agriculture Desk"},
+  {h:"Verdant Farms Recalls Product Over Contamination Fears", b:"Verdant Farms pulled a popular product line from shelves after routine testing flagged possible contamination.", scope:'VRD', lo:-14, hi:-5, by:"Agriculture Desk"},
+  {h:"Rumor Mill: Verdant Farms 'in Talks' for Buyout", b:"Unconfirmed sources suggest a larger agribusiness is circling Verdant Farms for a possible acquisition. Both companies decline to comment.", scope:'VRD', lo:8, hi:20, by:"Rumor Mill", rumor:true},
+  {h:"Prairie Grain Co Faces Pest Infestation", b:"An unexpected pest outbreak has damaged a portion of Prairie Grain Co's crop yield for the season.", scope:'PGC', lo:-9, hi:-3, by:"Agriculture Desk"},
+
+  {h:"Heatwave Drives Record Electricity Demand", b:"Sweltering temperatures pushed power usage to new highs, straining grids but boosting revenue for utility providers.", scope:'Utilities', lo:2, hi:7, by:"Infrastructure Desk"},
+  {h:"Regulators Approve Rate Hike for Utility Providers", b:"Utility commissions signed off on higher rates, giving providers more room to invest in aging infrastructure.", scope:'Utilities', lo:2, hi:6, by:"Infrastructure Desk"},
+  {h:"Cascade Power & Water Announces Grid Modernization Plan", b:"Cascade Power & Water unveiled a multi-year plan to upgrade its grid, with regulators signaling early support.", scope:'CPW', lo:4, hi:10, by:"Infrastructure Desk"},
+  {h:"Northline Utilities Faces Lawsuit Over Water Contamination", b:"A class-action lawsuit alleges Northline Utilities failed to disclose contamination in a local water supply.", scope:'NLU', lo:-15, hi:-6, by:"Infrastructure Desk"},
+  {h:"Cascade Power & Water Wins Efficiency Award", b:"Cascade Power & Water was recognized for grid efficiency improvements, a reputational win that regulators noticed too.", scope:'CPW', lo:3, hi:8, by:"Infrastructure Desk"},
+
+  {h:"New Emissions Standards Squeeze Automakers", b:"Stricter emissions rules will force costly retooling across the auto industry, analysts warn.", scope:'Automotive', lo:-6, hi:-1.5, by:"Auto Desk"},
+  {h:"Auto Sales Surge as Consumers Trade Up", b:"Dealerships report a wave of upgrades as buyers trade in older vehicles, lifting sales across the sector.", scope:'Automotive', lo:2, hi:7, by:"Auto Desk"},
+  {h:"Vantage Motors Unveils Next-Gen Electric Lineup", b:"Vantage Motors showed off a new generation of electric vehicles to strong reviews from industry analysts.", scope:'VNT', lo:6, hi:14, by:"Auto Desk"},
+  {h:"Vantage Motors Recalls Thousands of Vehicles", b:"A safety defect has triggered a costly recall for Vantage Motors, with repairs expected to take months.", scope:'VNT', lo:-12, hi:-4, by:"Auto Desk"},
+  {h:"Ironhide Auto Parts Lands Supply Deal With Major Automaker", b:"A new multi-year parts contract will keep Ironhide Auto Parts' factories running at full capacity.", scope:'IHA', lo:5, hi:11, by:"Auto Desk"},
+  {h:"Vantage Motors Faces Chip Shortage", b:"A shortage of critical semiconductors has forced Vantage Motors to idle part of its production line.", scope:'VNT', lo:-9, hi:-3, by:"Auto Desk"},
+
+  {h:"5G Rollout Accelerates Nationwide", b:"Faster network build-outs are boosting data revenue across the telecom sector, according to industry data.", scope:'Telecom', lo:2, hi:7, by:"Telecom Desk"},
+  {h:"Telecom Price War Squeezes Margins", b:"Aggressive discounting between carriers is eating into profits across the telecom industry.", scope:'Telecom', lo:-6, hi:-1.5, by:"Telecom Desk"},
+  {h:"Signal Peak Communications Wins Rural Broadband Contract", b:"A government contract to expand rural broadband access will bring years of steady revenue to Signal Peak.", scope:'SPC', lo:5, hi:11, by:"Telecom Desk"},
+  {h:"Nimbus Wireless Network Outage Angers Customers", b:"A widespread outage left Nimbus Wireless customers without service for hours, sparking a wave of complaints.", scope:'NMB', lo:-11, hi:-4, by:"Telecom Desk"},
+  {h:"Rumor Mill: Signal Peak 'in Talks' to Merge With Rival", b:"Sources close to the industry suggest Signal Peak Communications may be exploring a merger. Neither company will confirm.", scope:'SPC', lo:7, hi:17, by:"Rumor Mill", rumor:true},
+  {h:"Nimbus Wireless Expands 5G Coverage", b:"Nimbus Wireless completed a major coverage expansion, bringing 5G to several new metro areas ahead of schedule.", scope:'NMB', lo:4, hi:9, by:"Telecom Desk"},
+
+  {h:"Defense Budget Boosted Amid Global Tensions", b:"Lawmakers approved a larger defense budget, a tailwind for contractors across the sector.", scope:'Defense', lo:3, hi:9, by:"Capital Bureau"},
+  {h:"Government Shutdown Delays Defense Contracts", b:"Stalled budget talks have frozen new defense contract approvals, leaving contractors in limbo.", scope:'Defense', lo:-6, hi:-1.5, by:"Capital Bureau"},
+  {h:"Aegis Defense Systems Wins Major Government Contract", b:"Aegis Defense Systems secured a large multi-year contract, giving it years of predictable revenue.", scope:'AGX', lo:6, hi:13, by:"Capital Bureau"},
+  {h:"Falcon Aerospace Successfully Tests New Aircraft", b:"A successful test flight cleared a key milestone for Falcon Aerospace's next-generation aircraft program.", scope:'FLC', lo:5, hi:12, by:"Capital Bureau"},
+  {h:"Falcon Aerospace Program Faces Cost Overruns", b:"Falcon Aerospace disclosed budget overruns on a flagship program, raising questions about its timeline.", scope:'FLC', lo:-11, hi:-4, by:"Capital Bureau"},
+  {h:"Aegis Defense Systems Faces Contract Cancellation", b:"A key government contract was abruptly cancelled, leaving Aegis Defense Systems scrambling to adjust its outlook.", scope:'AGX', lo:-10, hi:-4, by:"Capital Bureau"},
+];
+
+const BLACK_SWAN_EVENTS = [
+  {h:"Global Markets Plunge in Panic Selling", b:"A wave of indiscriminate selling swept every sector today, with traders citing no single cause beyond raw fear. Circuit breakers briefly halted trading.", lo:-25, hi:-14, by:"Breaking News Desk"},
+  {h:"Historic Rally Sends Stocks Soaring to Record Highs", b:"An unexpected wave of buying lifted nearly every stock on the board, with traders describing the mood on the floor as euphoric.", lo:14, hi:26, by:"Breaking News Desk"},
+  {h:"Flash Crash Wipes Out Billions in Minutes", b:"A cascade of automated sell orders briefly sent the market into freefall before a partial recovery, leaving investors shaken.", lo:-20, hi:-9, by:"Breaking News Desk"},
+  {h:"Surprise Peace Deal Sparks Global Relief Rally", b:"News of an unexpected diplomatic breakthrough sent markets soaring overnight as investors priced out months of geopolitical risk.", lo:11, hi:22, by:"Breaking News Desk"},
+  {h:"Central Bank Announces Emergency Rate Cut", b:"An unscheduled, emergency rate cut caught markets off guard, sparking a broad relief rally as borrowing costs suddenly eased.", lo:9, hi:19, by:"Breaking News Desk"},
+  {h:"Geopolitical Conflict Erupts, Markets Tumble", b:"Sudden news of an escalating international conflict sent shockwaves through trading floors worldwide, wiping out weeks of gains in hours.", lo:-22, hi:-11, by:"Breaking News Desk"},
+];
+
+const FLAVOR_SNIPPETS = [
+  "Local man reports his goldfish, Gary, has correctly predicted the market seven months running by swimming toward whichever wall faces the exchange.",
+  "Classifieds: WANTED — one (1) time machine, slightly used, for obvious reasons. Serious inquiries only.",
+  "Horoscope for Investors: The stars suggest today is an excellent day to not check your portfolio every four minutes.",
+  "Letters to the Editor: 'Your newspaper is the only thing more volatile than my portfolio.' — A Reader",
+  "Weather: Mostly cloudy with a chance of irrational exuberance.",
+  "Corrections: Last month's edition incorrectly stated the sky was falling. It was, in fact, only slightly falling.",
+  "Overheard on the trading floor: 'I didn't lose money, I donated it to the concept of learning.'",
+  "Society Page: A local investor was spotted buying store-brand cereal 'to stay relatable.'",
+  "Sports: Downtown Bulls edge out Uptown Bears in extra innings, in what analysts call 'a surprisingly apt metaphor.'",
+  "Obituary: The 'buy high, sell low' strategy passed away peacefully. It is survived by thousands who insist they've changed.",
+  "Advice Column: Dear Herald, my portfolio is red. Should I panic? — Anonymous. Reply: Yes, but tastefully.",
+  "Puzzle Corner: Today's crossword has been replaced with a blank grid, much like most retirement statements this month.",
+  "In Brief: City council debates renaming Main Street to 'Cautiously Optimistic Avenue.'",
+  "Recipe of the Day: How to make humble pie, for investors who called the bottom four times too early.",
+  "Trivia: The ticker tape was invented in 1867. It has been stressing people out ever since.",
+  "Community Notice: The Amateur Investors Club will meet Thursday to discuss feelings, mostly regret.",
+  "Op-Ed: 'Diversification is just indecision with better branding,' argues a local finance professor, probably not seriously.",
+  "Pet of the Week: Meet Ledger, a very good dog who has never once made an emotional trade.",
+  "Breaking: Local barista predicts market direction based on how fast the milk foams. Accuracy: suspiciously high.",
+  "Real Estate Corner: A tiny house shaped like a bull sells for surprisingly not-tiny money.",
+  "Classifieds: Slightly used crystal ball. Only works in hindsight.",
+  "Overheard: 'I'm not addicted to checking prices, I just really respect numbers.'",
+  "Fashion: This season's must-have accessory is a poker face for reading your portfolio.",
+  "Community Bulletin: A support group for people who sold too early meets every Tuesday. Bring tissues.",
+  "Quote of the Day: 'The market can stay irrational longer than you can stay solvent.' — Someone, probably.",
+  "Notice: The library's copy of 'How to Get Rich Slowly' has a suspiciously long waitlist.",
+  "Trivia: The bull and bear market terms may come from how each animal attacks. Neither is reassuring.",
+  "In Brief: Local man refinances his optimism at a historically low rate.",
+];
+
+const INDUSTRIES = [...new Set(STOCKS.map(s=>s.ind))];
+const EVENTS_PER_ROUND = [3,4,4,5];
+const MONTH_BASE = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+/* ================= ACHIEVEMENTS ================= */
+const ACHIEVEMENTS = [
+  {id:'first_trade', name:'First Trade', desc:'Make your first buy or sell.', icon:'🎬', check:()=>state.tradesMade>=1},
+  {id:'diamond_hands', name:'Diamond Hands', desc:'Hold one stock for 6+ straight months.', icon:'💎', check:()=>Object.values(state.holdStreak).some(v=>v>=6)},
+  {id:'diversified', name:'Well Diversified', desc:'Own stocks in 8+ industries at once.', icon:'🧺', check:()=>heldIndustryCount()>=8},
+  {id:'sector_sweep', name:'Sector Sweep', desc:'Own at least one stock in every industry.', icon:'🌐', check:()=>heldIndustryCount()>=INDUSTRIES.length},
+  {id:'beat_chad', name:'Out-Crypto Chad', desc:"Beat Chad's net worth.", icon:'🪙', check:()=>{const r=state.rivals.find(x=>x.key==='chad'); return r && netWorth()>rivalNetWorth(r);}},
+  {id:'beat_eleanor', name:'Out-Value Eleanor', desc:"Beat Eleanor's net worth.", icon:'🏦', check:()=>{const r=state.rivals.find(x=>x.key==='eleanor'); return r && netWorth()>rivalNetWorth(r);}},
+  {id:'beat_mike', name:'Out-Momentum Mike', desc:"Beat Mike's net worth.", icon:'🏃', check:()=>{const r=state.rivals.find(x=>x.key==='mike'); return r && netWorth()>rivalNetWorth(r);}},
+  {id:'top_of_board', name:'Top of the Board', desc:'Reach #1 on the leaderboard.', icon:'🥇', check:()=>currentRank()===1},
+  {id:'split_decision', name:'Split Decision', desc:'Own a stock through a split.', icon:'🔀', check:()=>state.ownedThroughSplit===true},
+  {id:'dividend_collector', name:'Dividend Collector', desc:'Earn $1,000+ in dividends.', icon:'💰', check:()=>state.totalDividends>=1000},
+  {id:'survived_swan', name:'Survived the Swan', desc:'Grow net worth despite a market crash.', icon:'🦢', check:()=>state.survivedSwanCrash===true},
+  {id:'high_roller', name:'High Roller', desc:'Win a $500+ broker wager.', icon:'🎲', check:()=>state.wonBigWager===true},
+  {id:'cold_caller', name:'Cold Shoulder', desc:'Decline 5 broker offers.', icon:'📵', check:()=>state.brokerDeclineCount>=5},
+  {id:'insider_circle', name:'Inner Circle', desc:'Receive a free insider tip.', icon:'🕵', check:()=>state.gotInsiderTip===true},
+  {id:'millionaire', name:'Millionaire', desc:'Reach $1,000,000 net worth.', icon:'🤑', check:()=>netWorth()>=1000000},
+  {id:'nine_lives', name:'Nine Lives', desc:'Survive a net worth below $500.', icon:'🐈', check:()=>netWorth()>0 && netWorth()<500},
+  {id:'comeback_kid', name:'Comeback Kid', desc:'Recover from a huge drawdown to a new high.', icon:'📈', check:()=>state.hadBigDrawdown===true && netWorth()>startCash()},
+  {id:'copycat', name:'Copycat', desc:"Copy a rival's top position.", icon:'🐑', check:()=>state.usedCopy===true},
+  {id:'saboteur', name:'Saboteur', desc:'Sabotage a rival.', icon:'🕳️', check:()=>state.usedSabotage===true},
+  {id:'spy_games', name:'Spy Games', desc:"Scout a rival's portfolio.", icon:'🔎', check:()=>state.usedScout===true},
+  {id:'legend_return', name:'Wall Street Legend', desc:'Finish a run with 100%+ return.', icon:'👑', check:()=>state._finalLegend===true},
+];
+
+/* ================= STATE ================= */
+let state = {
+  round:0, cash:0, holdings:{}, stocks:[], netWorthHistory:[], currentEvents:[], view:'intro',
+  difficulty:null, totalRounds:15, analystUsedCount:0, usedEvents:new Set(), usedSwans:new Set(),
+  portfolioHistory:[], holdStreak:{}, totalDividends:0, lastRoundSplits:[], lastRoundDividends:[],
+  rivals:[], brokerEvent:null, soundOn:true, achievements:new Set(),
+  tradesMade:0, ownedThroughSplit:false, survivedSwanCrash:false, gotInsiderTip:false,
+  hadBigDrawdown:false, wonBigWager:false, brokerDeclineCount:0, usedCopy:false, usedSabotage:false,
+  usedScout:false, _finalLegend:false,
+};
+let pendingDiff = null, pendingLength = null;
+
+function fmt(n){ return '$' + n.toLocaleString('en-US', {maximumFractionDigits:0}); }
+function fmt2(n){ return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function fmtSigned(n, decimals=2){ return (n>=0?'+':'') + n.toFixed(decimals); }
+function rand(min,max){ return Math.random()*(max-min)+min; }
+function choice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function initGame(diffKey, lenKey){
+  state.difficulty = DIFFICULTY[diffKey];
+  state.totalRounds = CAMPAIGN_LENGTHS[lenKey].months;
+  state.round = 0;
+  state.cash = state.difficulty.startCash;
+  state.holdings = {};
+  state.stocks = STOCKS.map(s=>({...s, history:[s.price], lastSplitPrice:s.price}));
+  state.netWorthHistory = [state.difficulty.startCash];
+  state.currentEvents = [];
+  state.usedEvents = new Set();
+  state.usedSwans = new Set();
+  state.analystUsedCount = 0;
+  state.portfolioHistory = [{cash: state.cash, holdings: {}}];
+  state.holdStreak = {};
+  state.totalDividends = 0;
+  state.lastRoundSplits = [];
+  state.lastRoundDividends = [];
+  state.rivals = RIVAL_DEFS.map(r=>({...r, cash: state.difficulty.startCash, holdings:{}, sabotaged:false, scouted:false}));
+  state.brokerEvent = null;
+  state.achievements = new Set();
+  state.tradesMade = 0; state.ownedThroughSplit=false; state.survivedSwanCrash=false; state.gotInsiderTip=false;
+  state.hadBigDrawdown=false; state.wonBigWager=false; state.brokerDeclineCount=0;
+  state.usedCopy=false; state.usedSabotage=false; state.usedScout=false; state._finalLegend=false;
+
+  document.getElementById('diffPill').style.display = 'inline-block';
+  document.getElementById('diffPill').textContent = state.difficulty.label + ' MODE';
+  document.getElementById('lengthPill').style.display = 'inline-block';
+  document.getElementById('lengthPill').textContent = CAMPAIGN_LENGTHS[lenKey].label.toUpperCase();
+}
+
+function stockByTicker(t){ return state.stocks.find(s=>s.t===t); }
+function holdingsValue(){
+  let v = 0;
+  for(const t in state.holdings){ v += state.holdings[t] * stockByTicker(t).price; }
+  return v;
+}
+function netWorth(){ return state.cash + holdingsValue(); }
+function startCash(){ return state.difficulty.startCash; }
+function monthYearLabel(round){
+  const idx = (round-1)%12, year = Math.floor((round-1)/12)+1;
+  return `${MONTH_BASE[idx]}, Year ${year} — Vol. ${round}`;
+}
+function heldIndustryCount(){
+  return new Set(Object.entries(state.holdings).filter(([t,q])=>q>0).map(([t])=>stockByTicker(t).ind)).size;
+}
+function currentRank(){
+  const entries = [{name:'You', value:netWorth()}, ...state.rivals.map(r=>({name:r.name, value:rivalNetWorth(r)}))];
+  entries.sort((a,b)=>b.value-a.value);
+  return entries.findIndex(e=>e.name==='You')+1;
+}
+
+/* ================= ACHIEVEMENT ENGINE ================= */
+function checkAchievements(){
+  ACHIEVEMENTS.forEach(a=>{
+    if(!state.achievements.has(a.id) && a.check()){ unlockAchievement(a); }
+  });
+}
+function unlockAchievement(a){
+  state.achievements.add(a.id);
+  showAchievementToast(a);
+  sfxAchievement();
+}
+function showAchievementToast(a){
+  const el = document.createElement('div');
+  el.className = 'achv-toast';
+  el.innerHTML = `<div class="achv-icon">${a.icon}</div><div><div class="achv-title">Achievement Unlocked</div><div class="achv-name">${a.name}</div></div>`;
+  document.body.appendChild(el);
+  setTimeout(()=>{ el.classList.add('achv-out'); setTimeout(()=>el.remove(), 550); }, 3200);
+}
+function renderTrophyCase(){
+  document.getElementById('trophyCount').textContent = `${state.achievements.size} / ${ACHIEVEMENTS.length} unlocked`;
+  document.getElementById('trophyBtnCount').textContent = `${state.achievements.size}/${ACHIEVEMENTS.length}`;
+  document.getElementById('trophyList').innerHTML = ACHIEVEMENTS.map(a=>{
+    const got = state.achievements.has(a.id);
+    return `<div class="trophy-item ${got?'trophy-got':'trophy-locked'}">
+      <div class="trophy-icon">${got?a.icon:'🔒'}</div>
+      <div class="trophy-name">${a.name}</div>
+      <div class="trophy-desc">${a.desc}</div>
+    </div>`;
+  }).join('');
+}
+function openTrophyCase(){ renderTrophyCase(); document.getElementById('trophyOverlay').classList.add('active'); }
+function closeTrophyCase(){ document.getElementById('trophyOverlay').classList.remove('active'); }
+
+/* ================= SOUND ================= */
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } return audioCtx; }
+function playTone(freq, dur, type, delay, vol){
+  if(!state.soundOn) return;
+  try{
+    const ctx = ensureAudio();
+    const t0 = ctx.currentTime + (delay||0);
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = type||'sine'; osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(vol||0.15, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0+(dur||0.15));
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t0); osc.stop(t0+(dur||0.15)+0.02);
+  }catch(e){}
+}
+function sfxBuy(){ playTone(880,0.08,'square',0,0.12); playTone(1320,0.1,'square',0.06,0.1); }
+function sfxSell(){ playTone(440,0.1,'triangle',0,0.12); }
+function sfxGain(){ playTone(660,0.12,'sine',0,0.13); playTone(880,0.12,'sine',0.1,0.13); playTone(1100,0.18,'sine',0.2,0.13); }
+function sfxLoss(){ playTone(220,0.25,'sawtooth',0,0.12); playTone(160,0.3,'sawtooth',0.15,0.12); }
+function sfxDividend(){ playTone(1046,0.1,'sine',0,0.1); playTone(1318,0.12,'sine',0.08,0.1); }
+function sfxSwanCrash(){ playTone(200,0.4,'sawtooth',0,0.14); playTone(150,0.5,'sawtooth',0.2,0.14); playTone(100,0.6,'sawtooth',0.4,0.14); }
+function sfxSwanRally(){ playTone(523,0.12,'sine',0,0.13); playTone(659,0.12,'sine',0.1,0.13); playTone(784,0.12,'sine',0.2,0.13); playTone(1046,0.22,'sine',0.3,0.13); }
+function sfxAchievement(){ playTone(784,0.1,'sine',0,0.12); playTone(988,0.1,'sine',0.08,0.12); playTone(1318,0.18,'sine',0.16,0.14); }
+
+/* ================= VISUAL JUICE ================= */
+function fireConfetti(count){
+  const colors=['#c9a44c','#5fbf82','#e0654a','#eef1f6','#8a93a6'];
+  for(let i=0;i<(count||50);i++){
+    const el=document.createElement('div');
+    el.className='confetti-piece';
+    el.style.left=Math.random()*100+'vw';
+    el.style.background=colors[Math.floor(Math.random()*colors.length)];
+    el.style.animationDuration=(2+Math.random()*1.5)+'s';
+    el.style.animationDelay=(Math.random()*0.4)+'s';
+    el.style.transform=`rotate(${Math.random()*360}deg)`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(), 4200);
+  }
+}
+function screenShake(){
+  const app = document.getElementById('app');
+  app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
+  setTimeout(()=>app.classList.remove('shake'), 460);
+}
+function flashTicker(cls){
+  const tw = document.getElementById('tickerWrap');
+  tw.classList.remove('flash-gain','flash-loss'); void tw.offsetWidth; tw.classList.add(cls);
+  setTimeout(()=>tw.classList.remove(cls), 1000);
+}
+
+/* ================= RIVAL INVESTORS ================= */
+function rivalStanding(r){ return rivalNetWorth(r) - netWorth(); }
+function chadTurn(r){
+  if(r.cash < 50) return;
+  const behind = rivalStanding(r) < 0;
+  const pool = state.stocks.filter(s=>s.vol>=5);
+  const pick = choice(pool);
+  const spend = r.cash * (behind ? rand(0.5,0.9) : rand(0.3,0.6));
+  const qty = Math.floor(spend/pick.price);
+  if(qty>=1){ r.cash -= qty*pick.price; r.holdings[pick.t]=(r.holdings[pick.t]||0)+qty; }
+}
+function eleanorTurn(r){
+  const standing = rivalStanding(r);
+  const desperate = standing < -netWorth()*0.3;
+  let pool = state.stocks.filter(s=>s.div && s.vol<=3.5);
+  if(desperate && Math.random()<0.3){ pool = state.stocks.filter(s=>s.vol>=5); }
+  if(!pool.length || r.cash<50) return;
+  const pick = choice(pool);
+  const aheadBig = standing > netWorth()*0.3;
+  const spend = r.cash * (aheadBig ? rand(0.05,0.12) : rand(0.15,0.3));
+  const qty = Math.floor(spend/pick.price);
+  if(qty>=1){ r.cash -= qty*pick.price; r.holdings[pick.t]=(r.holdings[pick.t]||0)+qty; }
+}
+function mikeTurn(r){
+  const standing = rivalStanding(r);
+  const behind = standing < 0;
+  let best=null,bestChg=-Infinity;
+  state.stocks.forEach(s=>{
+    if(s.history.length<2) return;
+    const chg=(s.history[s.history.length-1]-s.history[s.history.length-2])/s.history[s.history.length-2];
+    if(chg>bestChg){bestChg=chg;best=s;}
+  });
+  const panicThreshold = behind ? -0.10 : -0.05;
+  state.stocks.forEach(s=>{
+    if(s.history.length<2) return;
+    const chg=(s.history[s.history.length-1]-s.history[s.history.length-2])/s.history[s.history.length-2];
+    if(chg<panicThreshold && r.holdings[s.t]>0){ r.cash += r.holdings[s.t]*s.price; r.holdings[s.t]=0; }
+  });
+  if(best && r.cash>50){
+    const spend = r.cash * (behind ? rand(0.35,0.55) : rand(0.25,0.4));
+    const qty = Math.floor(spend/best.price);
+    if(qty>=1){ r.cash -= qty*best.price; r.holdings[best.t]=(r.holdings[best.t]||0)+qty; }
+  }
+}
+function rivalsTakeTurn(){
+  state.rivals.forEach(r=>{
+    if(r.sabotaged){ r.sabotaged = false; return; }
+    if(r.key==='chad') chadTurn(r);
+    else if(r.key==='eleanor') eleanorTurn(r);
+    else if(r.key==='mike') mikeTurn(r);
+  });
+}
+function rivalNetWorth(r){
+  let v = r.cash;
+  for(const t in r.holdings){ v += r.holdings[t]*stockByTicker(t).price; }
+  return v;
+}
+function topHolding(r){
+  let best=null;
+  for(const t in r.holdings){
+    const q=r.holdings[t];
+    if(q>0){ const v=q*stockByTicker(t).price; if(!best||v>best.value){best={ticker:t,qty:q,value:v};} }
+  }
+  return best;
+}
+function renderLeaderboard(){
+  const entries = [{name:'You', color:'#e4c273', value:netWorth(), isPlayer:true}, ...state.rivals.map(r=>({name:r.name, color:r.color, value:rivalNetWorth(r)}))];
+  entries.sort((a,b)=>b.value-a.value);
+  document.getElementById('leaderboardList').innerHTML = entries.map((e,i)=>{
+    const medal = i===0?'🥇':i===1?'🥈':i===2?'🥉':`#${i+1}`;
+    return `<div class="lb-row ${e.isPlayer?'lb-you':''}"><span>${medal} <span class="dot" style="color:${e.color}">●</span>${e.name}</span><span>${fmt(e.value)}</span></div>`;
+  }).join('');
+}
+
+/* ================= RIVAL DESK ACTIONS ================= */
+function renderRivalDesk(){
+  document.getElementById('rivalDeskList').innerHTML = state.rivals.map(r=>{
+    const nw = rivalNetWorth(r);
+    const holdingsHtml = r.scouted ? (Object.entries(r.holdings).filter(([t,q])=>q>0).map(([t,q])=>`${t} × ${q}`).join(', ') || 'All cash right now.') : null;
+    return `<div class="rival-card">
+      <div class="rival-card-head"><span><span style="color:${r.color}">●</span> <strong>${r.name}</strong></span><span class="rival-nw">${fmt(nw)}</span></div>
+      ${holdingsHtml ? `<div class="rival-holdings">📋 ${holdingsHtml}</div>` : '<div class="rival-holdings">Holdings unknown — pay for a scout report.</div>'}
+      <div class="rival-actions">
+        <button class="btn btn-mini" onclick="scoutRival('${r.key}')" ${state.cash<SCOUT_COST?'disabled':''}>${r.scouted?'Re-Scout':'Scout Report'} — ${fmt(SCOUT_COST)}</button>
+        <button class="btn btn-mini btn-buy" onclick="copyTrade('${r.key}')" ${state.cash<50?'disabled':''}>Copy Top Position</button>
+        <button class="btn btn-mini btn-sell" onclick="sabotageRival('${r.key}')" ${(state.cash<SABOTAGE_COST||r.sabotaged)?'disabled':''}>${r.sabotaged?'Already Sabotaged':'Sabotage — '+fmt(SABOTAGE_COST)}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function openRivalDesk(){ renderRivalDesk(); document.getElementById('rivalDeskOverlay').classList.add('active'); }
+function closeRivalDesk(){ document.getElementById('rivalDeskOverlay').classList.remove('active'); }
+function scoutRival(key){
+  const r = state.rivals.find(x=>x.key===key);
+  if(state.cash < SCOUT_COST){ alert("Not enough cash."); return; }
+  state.cash -= SCOUT_COST;
+  r.scouted = true;
+  state.usedScout = true;
+  sfxDividend();
+  renderRivalDesk(); renderTopStats(); checkAchievements();
+}
+function copyTrade(key){
+  const r = state.rivals.find(x=>x.key===key);
+  const top = topHolding(r);
+  if(!top){ alert(`${r.name} is holding pure cash right now — nothing to copy.`); return; }
+  const stock = stockByTicker(top.ticker);
+  const budget = Math.min(state.cash*0.95, top.value);
+  const qty = Math.floor(budget/stock.price);
+  if(qty<1){ alert("Not enough cash to copy that position."); return; }
+  const cost = qty*stock.price;
+  const fee = Math.round(cost*0.05);
+  if(state.cash < cost+fee){ alert("Not enough cash for the trade plus the broker fee."); return; }
+  state.cash -= (cost+fee);
+  state.holdings[stock.t] = (state.holdings[stock.t]||0)+qty;
+  state.usedCopy = true;
+  sfxBuy();
+  alert(`Copied ${r.name}'s position: bought ${qty} shares of ${stock.t} (plus a ${fmt(fee)} broker fee).`);
+  renderRivalDesk(); renderDash(); renderTopStats(); checkAchievements();
+}
+function sabotageRival(key){
+  const r = state.rivals.find(x=>x.key===key);
+  if(state.cash < SABOTAGE_COST){ alert("Not enough cash."); return; }
+  state.cash -= SABOTAGE_COST;
+  r.sabotaged = true;
+  state.usedSabotage = true;
+  sfxSell();
+  alert(`You tip off ${r.name} with a fake "hot lead." Expect them to waste their next move chasing it.`);
+  renderRivalDesk(); renderTopStats(); checkAchievements();
+}
+function rivalGossipLine(){
+  const r = choice(state.rivals);
+  const templates = [
+    `Traders spotted ${r.name} piling into ${choice(state.stocks).name} again after a rough month.`,
+    `${r.name} was seen quietly moving to cash — spooked, or just smart?`,
+    `Whispers on the floor: ${r.name} tripled down on ${choice(INDUSTRIES)} stocks overnight.`,
+    `${r.name} hasn't made a big move in weeks. Cold feet, or cold calculation?`,
+    `Sources say ${r.name} is currently ${rivalNetWorth(r)>netWorth() ? 'gloating' : 'sweating'} about their standing on the leaderboard.`,
+  ];
+  return choice(templates);
+}
+
+/* ================= ROUND LOGIC ================= */
+function pickEvents(){
+  const count = choice(EVENTS_PER_ROUND);
+  const pool = EVENTS.map((e,i)=>i).filter(i=>!state.usedEvents.has(i));
+  const source = pool.length >= count ? pool : EVENTS.map((e,i)=>i);
+  const picked = []; const copy = [...source];
+  while(picked.length < count && copy.length){
+    const idx = Math.floor(Math.random()*copy.length);
+    picked.push(copy.splice(idx,1)[0]);
+  }
+  picked.forEach(i=>state.usedEvents.add(i));
+  const evs = picked.map(i=>({...EVENTS[i], _idx:i, _resolved:false, _happened:true}));
+
+  if(Math.random() < state.difficulty.blackSwanChance){
+    let swanPool = BLACK_SWAN_EVENTS.map((e,i)=>i).filter(i=>!state.usedSwans.has(i));
+    if(!swanPool.length){ state.usedSwans.clear(); swanPool = BLACK_SWAN_EVENTS.map((e,i)=>i); }
+    const si = choice(swanPool);
+    state.usedSwans.add(si);
+    evs.unshift({...BLACK_SWAN_EVENTS[si], scope:'market', isBlackSwan:true, _resolved:true, _happened:true});
+  }
+  return evs;
+}
+
+function maybeGenerateBrokerEvent(){
+  if(Math.random() > 0.32) return null;
+  const type = choice(['tip','flash','wager']);
+  if(type==='tip'){
+    const stock = choice(state.stocks);
+    const cost = Math.round(rand(80,150));
+    return {type:'tip', stock:stock.t, cost, resolved:false};
+  }
+  if(type==='flash'){
+    const stock = choice(state.stocks);
+    const qty = Math.round(rand(5,20));
+    const discount = Math.round(rand(8,20));
+    const cost = Math.round(qty*stock.price*(1-discount/100));
+    return {type:'flash', stock:stock.t, qty, discount, cost, resolved:false};
+  }
+  return {type:'wager', resolved:false};
+}
+
+function startRound(){
+  state.round++;
+  rivalsTakeTurn();
+  state.currentEvents = pickEvents();
+  state.analystUsedCount = 0;
+  state.currentEvents.forEach(ev=>{ if(ev.rumor){ ev._happened = Math.random() < 0.55; } });
+  state.currentEvents.forEach(ev=>{
+    if(ev.rumor && !ev.isBlackSwan && (state.holdStreak[ev.scope]||0) >= INSIDER_STREAK_NEEDED){
+      ev._insiderRevealed = true;
+      state.gotInsiderTip = true;
+    }
+  });
+  checkAchievements();
+
+  state.brokerEvent = maybeGenerateBrokerEvent();
+  if(state.brokerEvent){ renderBroker(); setView('broker'); }
+  else { renderNewspaper(); setView('newspaper'); }
+}
+
+function applyEndOfRound(){
+  const openPrices = {};
+  state.stocks.forEach(s=> openPrices[s.t] = s.price);
+  const volMult = state.difficulty.volMult;
+
+  state.stocks.forEach(s=>{
+    let pct = rand(-s.vol*0.4, s.vol*0.4) * volMult;
+    state.currentEvents.forEach(ev=>{
+      if(ev.rumor && !ev._happened) return;
+      let impact = rand(ev.lo, ev.hi) * volMult;
+      if(ev.scope === 'market'){ pct += impact; }
+      else if(ev.scope === s.ind){ pct += impact; }
+      else if(ev.scope === s.t){ pct += impact; }
+    });
+    s.price = Math.max(1, s.price * (1 + pct/100));
+    s.price = Math.round(s.price*100)/100;
+    s.history.push(s.price);
+    if(s.history.length > 200) s.history.shift();
+  });
+
+  const splitEvents = [];
+  state.stocks.forEach(s=>{
+    const hadShares = (state.holdings[s.t]||0) > 0;
+    if(s.price >= s.lastSplitPrice*2.5){
+      s.price = Math.round((s.price/2)*100)/100;
+      if(state.holdings[s.t]) state.holdings[s.t] *= 2;
+      state.rivals.forEach(r=>{ if(r.holdings[s.t]) r.holdings[s.t] *= 2; });
+      s.lastSplitPrice = s.price;
+      s.history[s.history.length-1] = s.price;
+      splitEvents.push({t:s.t, name:s.name, type:'split', newPrice:s.price});
+      if(hadShares) state.ownedThroughSplit = true;
+    } else if(s.price <= s.lastSplitPrice*0.35 && s.price > 2){
+      const oldQty = state.holdings[s.t]||0;
+      const newQty = Math.floor(oldQty/2);
+      const leftover = oldQty - newQty*2;
+      if(leftover>0){ state.cash += leftover * s.price; }
+      if(oldQty>0) state.holdings[s.t] = newQty;
+      state.rivals.forEach(r=>{ if(r.holdings[s.t]) r.holdings[s.t] = Math.floor(r.holdings[s.t]/2); });
+      s.price = Math.round((s.price*2)*100)/100;
+      s.lastSplitPrice = s.price;
+      s.history[s.history.length-1] = s.price;
+      splitEvents.push({t:s.t, name:s.name, type:'reverse', newPrice:s.price});
+      if(hadShares) state.ownedThroughSplit = true;
+    }
+  });
+
+  const dividendPayouts = [];
+  if(state.round % 3 === 0){
+    state.stocks.forEach(s=>{
+      const qty = state.holdings[s.t]||0;
+      if(s.div && qty>0){
+        const perShare = s.price * (s.div/100);
+        const total = Math.round(perShare*qty*100)/100;
+        state.cash += total;
+        state.totalDividends += total;
+        dividendPayouts.push({t:s.t, name:s.name, perShare, total});
+      }
+    });
+  }
+
+  state.stocks.forEach(s=>{
+    const qty = state.holdings[s.t]||0;
+    state.holdStreak[s.t] = qty>0 ? (state.holdStreak[s.t]||0)+1 : 0;
+  });
+
+  const prevNW = state.netWorthHistory[state.netWorthHistory.length-1];
+  const newNW = netWorth();
+  state.netWorthHistory.push(newNW);
+  state.portfolioHistory.push({cash: state.cash, holdings: {...state.holdings}});
+  state.lastRoundSplits = splitEvents;
+  state.lastRoundDividends = dividendPayouts;
+
+  if(newNW < startCash()*0.5){ state.hadBigDrawdown = true; }
+
+  const swanEvent = state.currentEvents.find(e=>e.isBlackSwan);
+  if(swanEvent){
+    const positive = (swanEvent.lo+swanEvent.hi)/2 > 0;
+    if(positive){ sfxSwanRally(); fireConfetti(80); flashTicker('flash-gain'); }
+    else {
+      sfxSwanCrash(); screenShake(); flashTicker('flash-loss');
+      if(newNW >= prevNW){ state.survivedSwanCrash = true; }
+    }
+  } else {
+    const roundPct = prevNW>0 ? (newNW-prevNW)/prevNW*100 : 0;
+    if(roundPct>=8){ sfxGain(); fireConfetti(50); flashTicker('flash-gain'); }
+    else if(roundPct<=-8){ sfxLoss(); screenShake(); flashTicker('flash-loss'); }
+  }
+  if(dividendPayouts.length){ sfxDividend(); }
+
+  checkAchievements();
+  renderResults(openPrices);
+  setView('results');
+}
+
+/* ================= ANALYST REPORTS ================= */
+function investigate(idx){
+  const ev = state.currentEvents[idx];
+  const d = state.difficulty;
+  if(state.analystUsedCount >= d.analystAllowed){ alert("You've used all your analyst reports for this month."); return; }
+  if(state.cash < d.analystCost){ alert("Not enough cash to hire an analyst."); return; }
+  state.cash -= d.analystCost;
+  state.analystUsedCount++;
+  const truthful = Math.random() < d.analystAccuracy;
+  ev._investigated = true;
+  ev._investigatedTruthShown = truthful ? ev._happened : !ev._happened;
+  renderNewspaper();
+  renderTopStats();
+}
+
+/* ================= BROKER EVENTS ================= */
+function flipSignal(sig){
+  if(sig.cls.includes('up')) return {label:'▼ Leaning Down', cls:'signal-down'};
+  if(sig.cls.includes('down')) return {label:'▲ Leaning Up', cls:'signal-up'};
+  return {label:'▲ Leaning Up', cls:'signal-up'};
+}
+function resolveBrokerTip(accept){
+  const ev = state.brokerEvent;
+  if(accept){
+    if(state.cash < ev.cost) return;
+    state.cash -= ev.cost;
+    const scam = Math.random() < 0.2;
+    const trueSig = stockSignal(stockByTicker(ev.stock));
+    ev.givenSignal = scam ? flipSignal(trueSig) : trueSig;
+    sfxBuy();
+  } else { ev.declined = true; state.brokerDeclineCount++; }
+  ev.resolved = true;
+  renderBroker(); renderTopStats(); checkAchievements();
+}
+function resolveBrokerFlash(accept){
+  const ev = state.brokerEvent;
+  if(accept){
+    if(state.cash < ev.cost) return;
+    state.cash -= ev.cost;
+    state.holdings[ev.stock] = (state.holdings[ev.stock]||0) + ev.qty;
+    sfxBuy();
+  } else { ev.declined = true; state.brokerDeclineCount++; }
+  ev.resolved = true;
+  renderBroker(); renderTopStats(); checkAchievements();
+}
+function resolveBrokerWager(amount){
+  const ev = state.brokerEvent;
+  if(amount > 0){
+    if(state.cash < amount) return;
+    const win = Math.random() < 0.5;
+    if(win){
+      state.cash += amount; ev.outcome = `The coin lands heads. You win ${fmt(amount)}!`;
+      if(amount>=500) state.wonBigWager = true;
+      sfxGain(); fireConfetti(40);
+    } else { state.cash -= amount; ev.outcome = `Tails. You're out ${fmt(amount)}.`; sfxLoss(); }
+  } else { ev.outcome = "Smart move. You hang up."; state.brokerDeclineCount++; }
+  ev.resolved = true;
+  renderBroker(); renderTopStats(); checkAchievements();
+}
+function proceedFromBroker(){ renderNewspaper(); setView('newspaper'); }
+
+function renderBroker(){
+  const ev = state.brokerEvent;
+  const box = document.getElementById('brokerContent');
+  if(!ev.resolved){
+    if(ev.type==='tip'){
+      const s = stockByTicker(ev.stock);
+      box.innerHTML = `<div class="broker-msg">☎️ A raspy voice: "Hey, it's Sal. I got somethin' good on <strong>${s.name} (${s.t})</strong>. Costs ya ${fmt(ev.cost)}, but you didn't hear it from me."</div>
+      <div class="broker-actions">
+        <button class="btn btn-gold" onclick="resolveBrokerTip(true)" ${state.cash<ev.cost?'disabled':''}>Pay ${fmt(ev.cost)} for the Tip</button>
+        <button class="btn" onclick="resolveBrokerTip(false)">Hang Up</button>
+      </div>`;
+    } else if(ev.type==='flash'){
+      const s = stockByTicker(ev.stock);
+      box.innerHTML = `<div class="broker-msg">☎️ "I got a block of <strong>${ev.qty} shares of ${s.name} (${s.t})</strong> I need off my hands today — ${ev.discount}% under market. ${fmt(ev.cost)} flat, cash only."</div>
+      <div class="broker-actions">
+        <button class="btn btn-gold" onclick="resolveBrokerFlash(true)" ${state.cash<ev.cost?'disabled':''}>Buy the Block — ${fmt(ev.cost)}</button>
+        <button class="btn" onclick="resolveBrokerFlash(false)">Pass</button>
+      </div>`;
+    } else {
+      box.innerHTML = `<div class="broker-msg">☎️ "Feelin' lucky? Coin flip, double or nothin'. Whaddya wagerin'?"</div>
+      <div class="broker-actions">
+        <button class="btn" onclick="resolveBrokerWager(250)" ${state.cash<250?'disabled':''}>Wager $250</button>
+        <button class="btn" onclick="resolveBrokerWager(500)" ${state.cash<500?'disabled':''}>Wager $500</button>
+        <button class="btn" onclick="resolveBrokerWager(1000)" ${state.cash<1000?'disabled':''}>Wager $1,000</button>
+        <button class="btn" onclick="resolveBrokerWager(0)">No Thanks</button>
+      </div>`;
+    }
+  } else {
+    let resultText = '';
+    if(ev.type==='tip'){
+      resultText = ev.declined ? "You hang up without hearing him out." : `Sal whispers: <strong>${ev.givenSignal.label}</strong> on ${stockByTicker(ev.stock).t}. Make of it what you will.`;
+    } else if(ev.type==='flash'){
+      resultText = ev.declined ? "You pass on the offer." : `Deal done — ${ev.qty} shares of ${stockByTicker(ev.stock).t} added to your portfolio.`;
+    } else { resultText = ev.outcome; }
+    box.innerHTML = `<div class="broker-msg">${resultText}</div><div class="broker-actions"><button class="btn btn-gold" onclick="proceedFromBroker()">Continue to the Newsroom →</button></div>`;
+  }
+}
+
+/* ================= RENDER: TICKER ================= */
+function renderTicker(){
+  const items = state.stocks.map(s=>{
+    const prev = s.history.length>1? s.history[s.history.length-2] : s.price;
+    const chg = ((s.price-prev)/prev*100);
+    const cls = chg>=0?'tick-up':'tick-down';
+    const arrow = chg>=0?'▲':'▼';
+    return `<span class="tick-item"><span class="sym">${s.t}</span> ${s.price.toFixed(2)} <span class="${cls}">${arrow} ${fmtSigned(chg,1)}%</span></span>`;
+  }).join('');
+  document.getElementById('tickerTrack').innerHTML = items + items;
+}
+
+/* ================= RENDER: TOP STATS ================= */
+function renderTopStats(){
+  document.getElementById('statMonth').textContent = `${state.round} / ${state.totalRounds}`;
+  document.getElementById('statCash').textContent = fmt(state.cash);
+  const nw = netWorth();
+  document.getElementById('statNetWorth').textContent = fmt(nw);
+  const ret = state.difficulty ? ((nw-startCash())/startCash()*100) : 0;
+  const retEl = document.getElementById('statReturn');
+  retEl.textContent = fmtSigned(ret,1)+'%';
+  retEl.className = 'value ' + (ret>=0?'pos':'neg');
+}
+
+/* ================= RENDER: DASHBOARD ================= */
+function sparkPoints(history, w, h){
+  if(history.length<2) history = [history[0], history[0]];
+  const min = Math.min(...history), max = Math.max(...history);
+  const range = (max-min)||1;
+  return history.map((v,i)=>{
+    const x = (i/(history.length-1))*w;
+    const y = h - ((v-min)/range)*h;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+}
+
+function stockSignal(s){
+  let impact = 0;
+  state.currentEvents.forEach(ev=>{
+    if(ev.isBlackSwan){ impact += (ev.lo+ev.hi)/2; return; }
+    if(ev.rumor && !ev._happened) return;
+    if(ev.scope===s.t || ev.scope===s.ind || ev.scope==='market'){ impact += (ev.lo+ev.hi)/2; }
+  });
+  impact *= state.difficulty.volMult;
+  if(impact>6) return {label:'▲▲ Strong Buy Signal', cls:'signal-strong-up'};
+  if(impact>1.5) return {label:'▲ Leaning Up', cls:'signal-up'};
+  if(impact>=-1.5) return {label:'● Neutral', cls:'signal-neutral'};
+  if(impact>=-6) return {label:'▼ Leaning Down', cls:'signal-down'};
+  return {label:'▼▼ Strong Caution', cls:'signal-strong-down'};
+}
+
+function renderDash(){
+  document.getElementById('pCash').textContent = fmt(state.cash);
+  document.getElementById('pHold').textContent = fmt(holdingsValue());
+  document.getElementById('pTotal').textContent = fmt(netWorth());
+  document.getElementById('divEarned').textContent = state.totalDividends>0 ? `Dividends earned to date: ${fmt(state.totalDividends)}` : '';
+
+  const pts = sparkPoints(state.netWorthHistory, 200, 60);
+  const trendUp = state.netWorthHistory[state.netWorthHistory.length-1] >= state.netWorthHistory[0];
+  document.getElementById('netSpark').innerHTML = `<polyline points="${pts}" fill="none" stroke="${trendUp?'#5fbf82':'#e0654a'}" stroke-width="2"/>`;
+
+  const hl = document.getElementById('holdingsList');
+  const owned = Object.entries(state.holdings).filter(([t,q])=>q>0);
+  hl.innerHTML = owned.length ? owned.map(([t,q])=>{
+    const s = stockByTicker(t);
+    return `<div><span>${t} × ${q}</span><span>${fmt(q*s.price)}</span></div>`;
+  }).join('') : '<div style="color:var(--muted)">No positions yet.</div>';
+
+  renderLeaderboard();
+  document.getElementById('trophyBtnCount').textContent = `${state.achievements.size}/${ACHIEVEMENTS.length}`;
+  checkAchievements();
+
+  const container = document.getElementById('stocksByIndustry');
+  container.innerHTML = INDUSTRIES.map(ind=>{
+    const cards = state.stocks.filter(s=>s.ind===ind).map(s=>renderStockCard(s)).join('');
+    return `<div class="industry-section"><div class="industry-header">${ind}</div><div class="stocks-grid">${cards}</div></div>`;
+  }).join('');
+}
+
+function renderStockCard(s){
+  const prev = s.history.length>1? s.history[s.history.length-2] : s.price;
+  const chg = ((s.price-prev)/prev*100);
+  const cls = chg>=0?'pos':'neg';
+  const arrow = chg>=0?'▲':'▼';
+  const owned = state.holdings[s.t]||0;
+  const pts = sparkPoints(s.history.slice(-12), 260, 38);
+  const sparkColor = chg>=0?'#5fbf82':'#e0654a';
+  const maxAfford = Math.floor(state.cash / s.price);
+  const signal = state.difficulty.showTrendHint ? stockSignal(s) : null;
+  return `
+  <div class="stock-card">
+    <div class="stock-head">
+      <div class="stock-name">${s.name}</div>
+      <div class="stock-ticker">${s.t}</div>
+    </div>
+    <div class="stock-price-row">
+      <span class="stock-price">$${s.price.toFixed(2)}</span>
+      <span class="stock-change ${cls}">${arrow} ${fmtSigned(chg,1)}%</span>
+    </div>
+    <svg class="stock-spark" viewBox="0 0 260 38" preserveAspectRatio="none">
+      <polyline points="${pts}" fill="none" stroke="${sparkColor}" stroke-width="2"/>
+    </svg>
+    ${signal ? `<div class="signal-badge ${signal.cls}">${signal.label}</div>` : ''}
+    <div class="owned-tag">Owned: ${owned} share${owned===1?'':'s'}${s.div?` <span class="div-tag">· pays ${s.div}%/qtr</span>`:''}</div>
+    <div class="trade-row">
+      <input type="number" min="1" value="1" id="qty-${s.t}">
+      <button class="btn btn-buy" onclick="buy('${s.t}')" ${maxAfford<1?'disabled':''}>Buy</button>
+      <button class="btn btn-sell" onclick="sell('${s.t}')" ${owned<1?'disabled':''}>Sell</button>
+      <button class="btn btn-mini" onclick="setMaxBuy('${s.t}')" ${maxAfford<1?'disabled':''}>Max</button>
+      <button class="btn btn-mini" onclick="setMaxSell('${s.t}')" ${owned<1?'disabled':''}>All</button>
+    </div>
+  </div>`;
+}
+
+function setMaxBuy(t){ const s = stockByTicker(t); document.getElementById('qty-'+t).value = Math.max(1, Math.floor(state.cash/s.price)); }
+function setMaxSell(t){ document.getElementById('qty-'+t).value = Math.max(1, state.holdings[t]||1); }
+
+function buy(t){
+  const s = stockByTicker(t);
+  const qty = Math.max(1, parseInt(document.getElementById('qty-'+t).value)||1);
+  const cost = qty*s.price;
+  if(cost > state.cash){ alert("Not enough cash for that trade."); return; }
+  state.cash -= cost;
+  state.holdings[t] = (state.holdings[t]||0) + qty;
+  state.tradesMade++;
+  sfxBuy();
+  renderDash(); renderTopStats(); checkAchievements();
+}
+function sell(t){
+  const s = stockByTicker(t);
+  const qty = Math.max(1, parseInt(document.getElementById('qty-'+t).value)||1);
+  const owned = state.holdings[t]||0;
+  if(qty > owned){ alert("You don't own that many shares."); return; }
+  state.cash += qty*s.price;
+  state.holdings[t] -= qty;
+  state.tradesMade++;
+  sfxSell();
+  renderDash(); renderTopStats(); checkAchievements();
+}
+
+/* ================= RENDER: NEWSPAPER ================= */
+function renderNewspaper(){
+  document.getElementById('npDate').textContent = monthYearLabel(state.round);
+  const cents = 25 + Math.floor((state.round-1)/10)*25;
+  document.getElementById('npPrice').textContent = 'Single Copy — ' + (cents<100 ? `${cents}¢` : `$${(cents/100).toFixed(2)}`);
+  const d = state.difficulty;
+  const container = document.getElementById('npHeadlines');
+
+  let html = state.currentEvents.map((ev,idx)=>{
+    if(ev.isBlackSwan){
+      return `<div class="swan-block"><div class="swan-tag">SPECIAL EDITION</div><h2>${ev.h}</h2><div class="byline">By the ${ev.by}</div><p>${ev.b}</p></div>`;
+    }
+    let scopeTag = d.showScopeTag
+      ? (ev.scope==='market' ? 'MARKET-WIDE' : (INDUSTRIES.includes(ev.scope) ? ev.scope.toUpperCase()+' SECTOR' : stockByTicker(ev.scope).name.toUpperCase()))
+      : 'FILED REPORT';
+
+    let trendHtml = '';
+    if(d.showTrendHint && !ev.rumor){
+      const tag = INDUSTRIES.includes(ev.scope) ? ev.scope : (ev.scope==='market' ? 'the whole market' : stockByTicker(ev.scope).name);
+      trendHtml = `<div class="trend-hint">📈 Analyst Outlook: check the trading floor for a live signal on ${tag}.</div>`;
+    }
+
+    let rumorHtml = '';
+    if(ev.rumor){
+      let confidenceHtml = '';
+      if(d.showConfidenceHint){
+        const conf = ev._happened ? Math.round(rand(60,85)) : Math.round(rand(15,40));
+        confidenceHtml = `<div class="confidence">Newsroom confidence: ${conf}% likely true</div>`;
+      }
+      let insiderHtml = '';
+      if(ev._insiderRevealed){
+        insiderHtml = `<div class="insider-box">🕵 Insider Tip — a contact close to the company says this will ${ev._happened?'come true':'NOT pan out'}. (Reward for holding through ${INSIDER_STREAK_NEEDED}+ months)</div>`;
+      }
+      let revealHtml = '';
+      if(ev._investigated && !ev._insiderRevealed){
+        const shown = ev._investigatedTruthShown;
+        revealHtml = `<div class="reveal ${shown?'true':'false'}">Analyst report: ${shown ? 'sources confirm this looks credible.' : 'sources believe this will NOT pan out.'}</div>`;
+      }
+      let investigateHtml = '';
+      if(!ev._investigated && !ev._insiderRevealed){
+        const canAfford = state.cash >= d.analystCost;
+        const usedUp = state.analystUsedCount >= d.analystAllowed;
+        investigateHtml = `<div class="investigate-row"><button class="btn btn-mini" onclick="investigate(${idx})" ${(!canAfford||usedUp)?'disabled':''}>Hire Analyst — ${fmt(d.analystCost)}</button></div>`;
+      }
+      rumorHtml = `<div class="rumor-box">⚠ Unverified report — filed by our Rumor Mill correspondent. Treat with caution; it may not pan out.${confidenceHtml}${insiderHtml}${revealHtml}${investigateHtml}</div>`;
+    }
+
+    return `<div class="headline-block"><h2>${ev.h}</h2><div class="byline">By the ${ev.by} · ${scopeTag}</div><p>${ev.b}</p>${rumorHtml}${trendHtml}</div>`;
+  }).join('');
+
+  const flavorText = Math.random()<0.5 ? choice(FLAVOR_SNIPPETS) : rivalGossipLine();
+  html += `<div class="flavor-box"><div class="flavor-label">In Other News</div><p>${flavorText}</p></div>`;
+  container.innerHTML = html;
+}
+
+function reopenNewspaper(){ renderNewspaper(); setView('newspaper'); }
+
+/* ================= RENDER: RESULTS ================= */
+function renderResults(openPrices){
+  document.getElementById('resMonth').textContent = state.round;
+  const rows = [...state.stocks].sort((a,b)=>{
+    const ca = (a.price-openPrices[a.t])/openPrices[a.t];
+    const cb = (b.price-openPrices[b.t])/openPrices[b.t];
+    return cb-ca;
+  }).map(s=>{
+    const open = openPrices[s.t];
+    const chg = (s.price-open)/open*100;
+    const cls = chg>=0?'pos':'neg';
+    return `<tr><td><strong>${s.t}</strong></td><td>$${open.toFixed(2)}</td><td>$${s.price.toFixed(2)}</td><td class="${cls}">${fmtSigned(chg,1)}%</td></tr>`;
+  }).join('');
+  document.getElementById('resTable').innerHTML = rows;
+
+  const recap = state.currentEvents.map(ev=>{
+    if(ev.isBlackSwan) return `<div><span class="tag tag-swan">SPECIAL EDITION</span>"${ev.h}" rattled the entire market this month.</div>`;
+    if(!ev.rumor) return `<div>• ${ev.h}</div>`;
+    const tag = ev._happened ? '<span class="tag tag-true">CONFIRMED</span>' : '<span class="tag tag-false">FALSE ALARM</span>';
+    return `<div>${tag} "${ev.h}" — ${ev._happened ? 'the report turned out to be true.' : 'the rumor fizzled and the market shrugged it off.'}</div>`;
+  }).join('');
+  document.getElementById('resEvents').innerHTML = `<strong>This month's headlines:</strong><div style="margin-top:8px;">${recap}</div>`;
+
+  const extraEl = document.getElementById('resExtra');
+  let extraHtml = '';
+  if(state.lastRoundSplits.length){
+    extraHtml += state.lastRoundSplits.map(sp=>
+      `<div><span class="tag tag-split">${sp.type==='split'?'2-FOR-1 SPLIT':'1-FOR-2 REVERSE SPLIT'}</span>${sp.name} (${sp.t}) — shares now $${sp.newPrice.toFixed(2)}, your holdings adjusted automatically.</div>`
+    ).join('');
+  }
+  if(state.lastRoundDividends.length){
+    extraHtml += state.lastRoundDividends.map(dv=>
+      `<div><span class="tag tag-div">DIVIDEND</span>${dv.name} (${dv.t}) paid ${fmt2(dv.perShare)}/share — ${fmt(dv.total)} deposited to your cash.</div>`
+    ).join('');
+  }
+  if(extraHtml){ extraEl.innerHTML = '<strong>Corporate actions:</strong><div style="margin-top:8px;">' + extraHtml + '</div>'; extraEl.style.display='block'; }
+  else { extraEl.style.display='none'; }
+}
+
+/* ================= YEARLY AWARDS ================= */
+function computeYearReview(){
+  const startIdx = Math.max(0, state.round-12);
+  const endIdx = state.round;
+  let bestStock=null,bestPct=-Infinity, worstStock=null, worstPct=Infinity;
+  state.stocks.forEach(s=>{
+    const startP = s.history[Math.min(startIdx, s.history.length-1)];
+    const endP = s.history[Math.min(endIdx, s.history.length-1)];
+    const pct = (endP-startP)/startP*100;
+    if(pct>bestPct){bestPct=pct;bestStock=s;}
+    if(pct<worstPct){worstPct=pct;worstStock=s;}
+  });
+  const nwStart = state.netWorthHistory[Math.min(startIdx, state.netWorthHistory.length-1)];
+  const nwEnd = netWorth();
+  const yearReturn = nwStart>0 ? (nwEnd-nwStart)/nwStart*100 : 0;
+  return {bestStock,bestPct,worstStock,worstPct,yearReturn};
+}
+function renderAwards(){
+  const yr = Math.floor((state.round-1)/12)+1;
+  const review = computeYearReview();
+  const entries = [{name:'You', value:netWorth()}, ...state.rivals.map(r=>({name:r.name,value:rivalNetWorth(r)}))];
+  entries.sort((a,b)=>b.value-a.value);
+  const rank = entries.findIndex(e=>e.name==='You')+1;
+  const title = rank===1 ? "🏆 Investor of the Year" : (rank<=Math.ceil(entries.length/2) ? "📈 Rising Star" : "🎢 Character Builder");
+  document.getElementById('awardsYear').textContent = `Year ${yr} in Review`;
+  document.getElementById('awardsTitle').textContent = title;
+  document.getElementById('awardsBody').innerHTML = `
+    <div class="award-row"><span class="award-label">📈 Stock of the Year</span>${review.bestStock.name} (${review.bestStock.t}) — ${fmtSigned(review.bestPct,1)}%</div>
+    <div class="award-row"><span class="award-label">📉 Dud of the Year</span>${review.worstStock.name} (${review.worstStock.t}) — ${fmtSigned(review.worstPct,1)}%</div>
+    <div class="award-row"><span class="award-label">💰 Your Year's Return</span>${fmtSigned(review.yearReturn,1)}%</div>
+    <div class="award-row"><span class="award-label">🏅 Standing</span>#${rank} of ${entries.length} traders</div>
+    <div class="award-row"><span class="award-label">💵 Lifetime Dividends</span>${fmt(state.totalDividends)}</div>
+  `;
+}
+
+/* ================= CHARTS ================= */
+function colorForTicker(t){
+  const idx = STOCKS.findIndex(s=>s.t===t);
+  const hue = Math.round(idx*(360/STOCKS.length));
+  return `hsl(${hue},68%,62%)`;
+}
+const CASH_COLOR = '#c9a44c';
+
+function chartGridlines(w,h,rows){
+  let out = '';
+  for(let i=0;i<=rows;i++){
+    const y = (h/rows)*i;
+    out += `<line class="chart-grid-line" x1="0" y1="${y.toFixed(1)}" x2="${w}" y2="${y.toFixed(1)}"/>`;
+  }
+  return out;
+}
+
+function renderPriceChart(){
+  const w=640,h=220;
+  const n = state.stocks[0].history.length;
+  const svg = document.getElementById('priceChartSvg');
+  const legend = document.getElementById('priceChartLegend');
+  if(n < 2){
+    svg.innerHTML = chartGridlines(w,h,4);
+    legend.innerHTML = '<div class="legend-item" style="color:var(--muted)">Not enough data yet — advance a month first.</div>';
+    return;
+  }
+  const series = state.stocks.map(s=>({ t:s.t, color: colorForTicker(s.t), vals: s.history.map(p => p/s.history[0]*100) }));
+  let min=Infinity,max=-Infinity;
+  series.forEach(sr=>sr.vals.forEach(v=>{ if(v<min)min=v; if(v>max)max=v; }));
+  const pad = (max-min)*0.08 || 5;
+  min -= pad; max += pad;
+  const range = (max-min)||1;
+  const xStep = w/(n-1);
+
+  let lines = chartGridlines(w,h,4);
+  const baseY = (h - ((100-min)/range)*h).toFixed(1);
+  lines += `<line x1="0" y1="${baseY}" x2="${w}" y2="${baseY}" stroke="#8a93a6" stroke-dasharray="3,3" stroke-width="1"/>`;
+  series.forEach(sr=>{
+    const pts = sr.vals.map((v,i)=> `${(i*xStep).toFixed(1)},${(h-((v-min)/range)*h).toFixed(1)}`).join(' ');
+    lines += `<polyline points="${pts}" fill="none" stroke="${sr.color}" stroke-width="1.6" opacity="0.9"/>`;
+  });
+  svg.innerHTML = lines;
+
+  legend.innerHTML = series.map(sr=>{
+    const latest = sr.vals[sr.vals.length-1];
+    const cls = latest>=100?'pos':'neg';
+    return `<div class="legend-item"><span class="legend-swatch" style="background:${sr.color}"></span>${sr.t} <span class="${cls}">${fmtSigned(latest-100,1)}%</span></div>`;
+  }).join('');
+}
+
+function renderPortfolioChart(){
+  const w=640,h=220;
+  const svg = document.getElementById('portfolioChartSvg');
+  const legend = document.getElementById('portfolioChartLegend');
+  const hist = state.portfolioHistory;
+  const n = hist.length;
+  if(n < 2){
+    svg.innerHTML = chartGridlines(w,h,4);
+    legend.innerHTML = '<div class="legend-item" style="color:var(--muted)">Not enough data yet — advance a month first.</div>';
+    return;
+  }
+  const heldTickers = [...new Set(hist.flatMap(snap => Object.entries(snap.holdings).filter(([t,q])=>q>0).map(([t])=>t)))];
+  const layers = ['CASH', ...heldTickers];
+  const roundTotals = hist.map((snap,ri)=>{
+    let total = snap.cash;
+    heldTickers.forEach(t=>{ const s=stockByTicker(t); total += (snap.holdings[t]||0) * s.history[Math.min(ri, s.history.length-1)]; });
+    return total;
+  });
+  const maxTotal = Math.max(...roundTotals, 1) * 1.08;
+  const xStep = w/(n-1);
+
+  const bands = layers.map(()=> ({bottom:[], top:[]}) );
+  for(let ri=0; ri<n; ri++){
+    let cum = 0;
+    layers.forEach((layer,li)=>{
+      const s = layer==='CASH'? null : stockByTicker(layer);
+      const price = s ? s.history[Math.min(ri, s.history.length-1)] : 0;
+      const val = layer==='CASH' ? hist[ri].cash : (hist[ri].holdings[layer]||0) * price;
+      bands[li].bottom.push(cum); cum += val; bands[li].top.push(cum);
+    });
+  }
+
+  let paths = chartGridlines(w,h,4);
+  layers.forEach((layer,li)=>{
+    const color = layer==='CASH' ? CASH_COLOR : colorForTicker(layer);
+    const topPts = bands[li].top.map((v,i)=> `${(i*xStep).toFixed(1)},${(h-(v/maxTotal)*h).toFixed(1)}`);
+    const botPts = bands[li].bottom.map((v,i)=> `${(i*xStep).toFixed(1)},${(h-(v/maxTotal)*h).toFixed(1)}`).reverse();
+    const poly = [...topPts, ...botPts].join(' ');
+    paths += `<polygon points="${poly}" fill="${color}" opacity="0.75" stroke="${color}" stroke-width="0.5"/>`;
+  });
+  svg.innerHTML = paths;
+
+  legend.innerHTML = layers.map(layer=>{
+    const color = layer==='CASH' ? CASH_COLOR : colorForTicker(layer);
+    const s = layer==='CASH'? null : stockByTicker(layer);
+    const price = s ? s.history[s.history.length-1] : 0;
+    const lastVal = layer==='CASH' ? hist[n-1].cash : (hist[n-1].holdings[layer]||0) * price;
+    return `<div class="legend-item"><span class="legend-swatch" style="background:${color}"></span>${layer==='CASH'?'Cash':layer} ${fmt(lastVal)}</div>`;
+  }).join('');
+}
+
+function openCharts(){ renderPriceChart(); renderPortfolioChart(); document.getElementById('chartsOverlay').classList.add('active'); }
+function closeCharts(){ document.getElementById('chartsOverlay').classList.remove('active'); }
+
+/* ================= GAME OVER ================= */
+function endGame(){
+  const nw = netWorth();
+  const ret = (nw-startCash())/startCash()*100;
+  let title;
+  if(ret>=100) title="Wall Street Legend";
+  else if(ret>=50) title="Sharp Investor";
+  else if(ret>=20) title="Steady Climber";
+  else if(ret>=0) title="Break-Even Rookie";
+  else if(ret>=-20) title="Rough Quarter";
+  else title="Margin Call Casualty";
+  if(ret>=100) state._finalLegend = true;
+
+  document.getElementById('goSub').textContent = `${state.totalRounds} months of trading are behind you.`;
+  document.getElementById('goTitle').textContent = title;
+  document.getElementById('goNetWorth').textContent = fmt(nw);
+  const retEl = document.getElementById('goReturn');
+  retEl.textContent = fmtSigned(ret,1)+'%';
+  retEl.className = 'value ' + (ret>=0?'pos':'neg');
+  document.getElementById('goDividends').textContent = fmt(state.totalDividends);
+
+  const entries = [{name:'You', value:nw}, ...state.rivals.map(r=>({name:r.name, value:rivalNetWorth(r)}))];
+  entries.sort((a,b)=>b.value-a.value);
+  const rank = entries.findIndex(e=>e.name==='You')+1;
+  document.getElementById('goRank').textContent = `You finished #${rank} of ${entries.length} traders this run.`;
+
+  const pts = sparkPoints(state.netWorthHistory, 200, 80);
+  const trendUp = ret>=0;
+  document.getElementById('goSpark').innerHTML = `<polyline points="${pts}" fill="none" stroke="${trendUp?'#5fbf82':'#e0654a'}" stroke-width="2"/>`;
+  checkAchievements();
+  setView('gameover');
+}
+
+/* ================= VIEW MANAGEMENT ================= */
+function setView(v){
+  state.view = v;
+  document.getElementById('dash').classList.toggle('active', v==='trading');
+  document.getElementById('brokerOverlay').classList.toggle('active', v==='broker');
+  document.getElementById('newspaperOverlay').classList.toggle('active', v==='newspaper');
+  document.getElementById('resultsOverlay').classList.toggle('active', v==='results');
+  document.getElementById('awardsOverlay').classList.toggle('active', v==='awards');
+  document.getElementById('introOverlay').classList.toggle('active', v==='intro');
+  document.getElementById('gameoverOverlay').classList.toggle('active', v==='gameover');
+  if(v==='trading'){ renderDash(); }
+  renderTopStats();
+  renderTicker();
+  window.scrollTo(0,0);
+}
+
+/* ================= EVENT BINDINGS ================= */
+function updateStartBtn(){
+  const btn = document.getElementById('btnStart');
+  if(pendingDiff && pendingLength){ btn.disabled = false; btn.textContent = "Open Today's Paper →"; }
+  else{ btn.disabled = true; btn.textContent = 'Choose difficulty & length above →'; }
+}
+document.querySelectorAll('.diff-card').forEach(card=>{
+  card.addEventListener('click', ()=>{
+    pendingDiff = card.dataset.diff;
+    document.querySelectorAll('.diff-card').forEach(c=>c.classList.toggle('selected', c===card));
+    updateStartBtn();
+  });
+});
+document.querySelectorAll('.length-card').forEach(card=>{
+  card.addEventListener('click', ()=>{
+    pendingLength = card.dataset.len;
+    document.querySelectorAll('.length-card').forEach(c=>c.classList.toggle('selected', c===card));
+    updateStartBtn();
+  });
+});
+document.getElementById('btnStart').addEventListener('click', ()=>{
+  if(!pendingDiff || !pendingLength) return;
+  initGame(pendingDiff, pendingLength);
+  startRound();
+});
+document.getElementById('btnToTrading').addEventListener('click', ()=>{ setView('trading'); });
+document.getElementById('btnReopenPaper').addEventListener('click', reopenNewspaper);
+document.getElementById('btnCharts').addEventListener('click', openCharts);
+document.getElementById('btnChartsGO').addEventListener('click', openCharts);
+document.getElementById('btnCloseCharts').addEventListener('click', closeCharts);
+document.getElementById('btnTrophy').addEventListener('click', openTrophyCase);
+document.getElementById('btnTrophyGO').addEventListener('click', openTrophyCase);
+document.getElementById('btnCloseTrophy').addEventListener('click', closeTrophyCase);
+document.getElementById('btnRivalDesk').addEventListener('click', openRivalDesk);
+document.getElementById('btnCloseRivalDesk').addEventListener('click', closeRivalDesk);
+document.getElementById('btnEndRound').addEventListener('click', applyEndOfRound);
+document.getElementById('btnContinue').addEventListener('click', ()=>{
+  if(state.round >= state.totalRounds){ endGame(); }
+  else if(state.round % 12 === 0){ renderAwards(); setView('awards'); }
+  else { startRound(); }
+});
+document.getElementById('btnAwardsContinue').addEventListener('click', ()=>{ startRound(); });
+document.getElementById('btnMute').addEventListener('click', ()=>{
+  state.soundOn = !state.soundOn;
+  document.getElementById('btnMute').textContent = state.soundOn ? '🔊' : '🔇';
+});
+document.getElementById('btnRestart').addEventListener('click', ()=>{
+  pendingDiff = null; pendingLength = null;
+  document.querySelectorAll('.diff-card,.length-card').forEach(c=>c.classList.remove('selected'));
+  updateStartBtn();
+  document.getElementById('diffPill').style.display = 'none';
+  document.getElementById('lengthPill').style.display = 'none';
+  setView('intro');
+});
+
+/* ================= INITIAL RENDER ================= */
+renderTicker();
+</script>
+</body>
+</html>
